@@ -20,6 +20,15 @@ import mail_layout
 
 logger = logging.getLogger(__name__)
 
+# Rechtsaenderungen meldet complyo nur in der App (Entscheidung Daniel, 30.11.2026,
+# Entscheidungsrunde Punkt 22). Die Einstufung ist Stichwortsuche; eine Mail
+# "[DRINGEND]" ohne Bezug zur Website des Kunden waere Laerm mit Haftungsklang.
+# Benachrichtigungen entstehen weiter (Dashboard, legal_change_notifications und
+# user_legal_notifications); nur der Versand ist aus. Wieder einschalten nur mit
+# Entscheidung: COMPLYO_RECHTSAENDERUNG_MAIL=1.
+def mail_erlaubt() -> bool:
+    return os.getenv("COMPLYO_RECHTSAENDERUNG_MAIL", "0") == "1"
+
 
 class LegalNewsNotificationService:
     def __init__(self, db_pool: asyncpg.Pool):
@@ -72,7 +81,7 @@ class LegalNewsNotificationService:
                             )
                             results["notifications_created"] += 1
                             
-                            if await self._should_send_instant(user, news):
+                            if mail_erlaubt() and await self._should_send_instant(user, news):
                                 sent = await self._send_notification_email(
                                     conn, notification_id, user, news
                                 )
@@ -582,7 +591,7 @@ Yvonne Weishar · Complyo, Koburger Straße 198, 04416 Markkleeberg | datenschut
                 )
 
                 # 3. E-Mail bei hoher Severity
-                if severity in ("critical", "high") and user_email:
+                if mail_erlaubt() and severity in ("critical", "high") and user_email:
                     subject = f"[Complyo] Neu scannen empfohlen: {title[:60]}"
                     html_body = mail_layout.seite(
                         "Neu scannen empfohlen",
