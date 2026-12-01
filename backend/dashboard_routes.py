@@ -202,15 +202,18 @@ async def get_dashboard_metrics(user: Dict[str, Any] = Depends(get_current_user)
         )
 
 @dashboard_router.get("/stats")
-async def get_dashboard_stats(user_id: int = 1):
+async def get_dashboard_stats(user: Dict[str, Any] = Depends(get_current_user)):
     """
-    Get detailed statistics for the user
-    
-    Returns comprehensive stats including:
-    - Recent scans
-    - Trending issues
-    - Risk distribution
+    Letzte Scans und Befundkategorien des ANGEMELDETEN Kontos.
+
+    Bis 01.12.2026 nahm die Route `user_id` aus der Abfrage (Vorgabe 1) und
+    verlangte keine Anmeldung: `?user_id=N` lieferte die letzten zehn Scans
+    jedes Kontos (Adresse, Score, Befundzahlen). Seit 10.11.2025 im Code, kein
+    Frontend rief sie auf, der Waechter test_oeffentliche_routen sah den Router
+    nicht (Variablenname dashboard_router). Gefunden in der zweiten
+    Sicherheits-Nachtschicht von aussen. Die Kennung kommt nur noch aus dem Token.
     """
+    user_id = user["id"]
     try:
         if not db_pool:
             return {"error": "Database not available"}
@@ -251,5 +254,5 @@ async def get_dashboard_stats(user_id: int = 1):
             
     except Exception as e:
         logger.error(f"Error fetching dashboard stats: {e}", exc_info=True)
-        return {"error": str(e)}
+        raise HTTPException(status_code=500, detail="Interner Fehler")
 

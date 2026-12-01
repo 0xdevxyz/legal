@@ -87,6 +87,24 @@ ERLAUBT = {
     ("GET", "/news"), ("GET", "/news/stats"),
     # --- Nicht erreichbar ohne Kenntnis eines Tiefenscans; deaktiviert
     ("POST", "/api/cookie-compliance/scan/deep"),
+    # --- Seit 01.12.2026 sichtbar (Test sah vorher nur router/app). Gewollt offen:
+    # Freie Plaetze der Early-Access-Warteliste (eine Zahl, Startseite zeigt sie)
+    ("GET", "/waitlist/plaetze"),
+    # Uebersetzungen der Oberflaeche, ohne Personenbezug (i18n_api)
+    ("GET", "/languages"), ("GET", "/translations"), ("GET", "/text/{key}"),
+    ("GET", "/form-validation"), ("GET", "/email-templates"), ("GET", "/detect-language"),
+    # Kostenloser Check auf der Startseite; Ergebnis nur ueber eine uuid4-Kennung
+    # (scan_auftraege.neue_kennung), rate-limitiert
+    ("POST", "/analyze-preview"), ("POST", "/analyze-auftrag"), ("GET", "/analyze-auftrag/{kennung}"),
+    # Feste Beschreibung der Barrierefreiheits-Funktionen fuer das Widget
+    ("GET", "/feature-definitions"),
+    # Datenschutzerklaerung von complyo selbst (gdpr_api)
+    ("GET", "/privacy-policy"),
+    # v1_router (public_routes.py) ist in main_production NICHT eingebunden, live 404
+    # (gemessen 01.12.2026). Wird er je eingebunden, muss code-package eine
+    # Besitzpruefung bekommen: es liefert Scan-Daten zur site_id aus dem Einbaucode.
+    ("GET", "/sites/{site_id}/accessibility-fixes"), ("GET", "/widget/version"),
+    ("GET", "/sites/{site_id}/code-package/{framework}"),
 }
 
 
@@ -114,7 +132,13 @@ def _routen():
                         continue
                     if dek.func.attr not in ("get", "post", "put", "delete", "patch"):
                         continue
-                    if not (isinstance(dek.func.value, ast.Name) and dek.func.value.id in ("router", "app")):
+                    # Jeder Router zaehlt, nicht nur Variablen namens router/app: bis
+                    # 01.12.2026 sah der Test 81 von 361 Routen nicht (dashboard_router,
+                    # public_router, admin_router ...), darunter GET /api/v2/dashboard/stats,
+                    # das ohne Anmeldung die Scans jedes Kontos lieferte.
+                    if not (isinstance(dek.func.value, ast.Name) and (
+                            dek.func.value.id in ("router", "app")
+                            or dek.func.value.id.endswith("router"))):
                         continue
                     pfad_wert = ""
                     if dek.args and isinstance(dek.args[0], ast.Constant):
