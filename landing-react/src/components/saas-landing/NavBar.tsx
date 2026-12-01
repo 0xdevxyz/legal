@@ -10,12 +10,12 @@ import { Logo } from '@/components/Logo';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.complyo.de';
 
 const LINKS = [
+  // Fuenf Punkte: ab sieben brach die Leiste bei mittlerer Breite um
+  // (gemessen 01.12.2026). DSGVO-Check und Barrierefreiheit stehen in der Fusszeile.
   { label: 'Preise', href: '/#preise' },
   { label: 'Für Agenturen', href: '/#agentur' },
   { label: 'Cookie Checker', href: '/cookie-checker/' },
   { label: 'BFSG-Check', href: '/bfsg-check/' },
-  { label: 'DSGVO-Check', href: '/dsgvo-website-check/' },
-  { label: 'Barrierefreiheit', href: '/barrierefreiheit-website-testen/' },
   { label: 'Ratgeber', href: '/ratgeber/' },
 ];
 
