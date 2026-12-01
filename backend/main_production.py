@@ -2034,8 +2034,13 @@ async def create_fix_job(
             except Exception as e:
                 print(f"Scan lookup error (non-critical): {e}")
             
-            # Wenn Scan nicht gefunden: Job trotzdem anlegen (Scan-ID wird nur als Referenz gespeichert)
-            # Dies erlaubt Fixes auch wenn scan_history einen anderen Datentyp für user_id verwendet
+            # Gehoert der Scan nicht diesem Konto, wird seine Kennung NICHT gespeichert:
+            # der Worker baut den Fix sonst aus fremden Scandaten (Adresse, alle Befunde,
+            # Tracking, Technik), und scan_ids sind ratbar (scan_<konto>_<unixzeit>).
+            # Gefunden in der Mandantenpruefung vom 01.12.2026. Der Auftrag laeuft dann
+            # nur mit den mitgeschickten Angaben zum Befund.
+            if not scan:
+                scan_id = None
             
             # Erstelle Job — user_id als int casten für asyncpg-Kompatibilität
             try:

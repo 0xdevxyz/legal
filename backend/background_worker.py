@@ -74,7 +74,7 @@ class BackgroundWorker:
             issue_data = json.loads(issue_data)
 
         # Load scan context from DB
-        context = await self._load_context(conn, scan_id, issue_data)
+        context = await self._load_context(conn, scan_id, issue_data, job.get('user_id'))
 
         await conn.execute("""
             UPDATE fix_jobs SET progress_percent = 30,
@@ -187,15 +187,21 @@ class BackgroundWorker:
         )
 
     async def _load_context(
-        self, conn: asyncpg.Connection, scan_id: Optional[str], issue_data: Dict[str, Any]
+        self, conn: asyncpg.Connection, scan_id: Optional[str], issue_data: Dict[str, Any],
+        user_id: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Load full scan context from DB to pass into the AI prompt."""
-        if not scan_id:
+        """Load full scan context from DB to pass into the AI prompt.
+
+        Nur der Scan DESSELBEN Kontos (Mandantenpruefung 01.12.2026): ohne user_id im
+        WHERE lud der Worker jeden Scan, dessen Kennung im Auftrag stand. Ohne Konto
+        kein Scan-Kontext.
+        """
+        if not scan_id or user_id is None:
             return self._minimal_context(issue_data)
 
         row = await conn.fetchrow(
-            "SELECT scan_data, url FROM scan_history WHERE scan_id = $1",
-            scan_id
+            "SELECT scan_data, url FROM scan_history WHERE scan_id = $1 AND user_id = $2",
+            scan_id, int(user_id)
         )
         if not row:
             return self._minimal_context(issue_data)
