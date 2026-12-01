@@ -298,21 +298,35 @@
                     const origSet = el.setAttribute.bind(el);
 
                     // Markiert das Element als geblockt (ohne den Request zu starten).
+                    //
+                    // `value` kann ein TrustedScriptURL-Objekt sein: Next.js setzt
+                    // script.src ueber die Trusted-Types-Policy "nextjs#bundler". Bis
+                    // 01.12.2026 rief getCategoryForURL darauf toLowerCase() auf, der Hook
+                    // warf, und der Chunk lud nie (complyo.de/cookie-checker: "Failed to
+                    // fetch RSC payload"). Geprueft wird deshalb die Zeichenkette, durch-
+                    // gereicht wird beim Nicht-Blocken das ORIGINAL (unter erzwungenen
+                    // Trusted Types waere eine Zeichenkette dort ein Fehler). Und: ein
+                    // Fehler in der Pruefung darf das Laden der Seite nie verhindern.
                     const blockIfNeeded = function(value) {
-                        const cat = self.getCategoryForURL(value);
-                        if (!cat || self.hasConsent(cat)) return false;
-                        if (tag === 'script') {
-                            origSet('type', 'text/plain');
-                            origSet('data-complyo-src', value);
-                            self.blockedElements.set(el, { type: 'script', category: cat, originalSrc: value });
-                        } else {
-                            origSet('data-complyo-href', value);
-                            origSet('media', 'not all');
-                            self.blockedElements.set(el, { type: 'stylesheet', category: cat, originalHref: value });
+                        try {
+                            const text = String(value);
+                            const cat = self.getCategoryForURL(text);
+                            if (!cat || self.hasConsent(cat)) return false;
+                            if (tag === 'script') {
+                                origSet('type', 'text/plain');
+                                origSet('data-complyo-src', text);
+                                self.blockedElements.set(el, { type: 'script', category: cat, originalSrc: text });
+                            } else {
+                                origSet('data-complyo-href', text);
+                                origSet('media', 'not all');
+                                self.blockedElements.set(el, { type: 'stylesheet', category: cat, originalHref: text });
+                            }
+                            origSet('data-complyo-consent', cat);
+                            origSet('data-complyo-blocked', 'true');
+                            return true;
+                        } catch (e) {
+                            return false;
                         }
-                        origSet('data-complyo-consent', cat);
-                        origSet('data-complyo-blocked', 'true');
-                        return true;
                     };
 
                     // 1) setAttribute('src'|'href', …)
@@ -1195,6 +1209,8 @@
         
         getCategoryForURL(url) {
             if (!url) return null;
+            // TrustedScriptURL/TrustedHTML und andere Objekte: nur die Zeichenkette zaehlt.
+            url = String(url);
 
             const full = url.toLowerCase();
             let host = '';
