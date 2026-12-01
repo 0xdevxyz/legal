@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '2.4.0';
+    const VERSION = '2.5.0';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -154,6 +154,10 @@
             this.modalOpen = false;
             this.settingsOpen = false;
             this.serviceDetails = {}; // Store service information
+            // Hosts, die auf der Seite laden, aber keinem Dienst der Bannerliste
+            // zugeordnet sind (Stufe 3). Getrennt von serviceDetails: sie werden nur
+            // angezeigt, nie als Dienst in die Einwilligung geschrieben.
+            this.ungepruefteHosts = {};
             this.selectedServices = {}; // Track individual service selections
             
             // Initialize
@@ -1114,6 +1118,12 @@
                     return;
                 }
                 console.log('[Complyo] Anlass für den Banner:', befund.gruende.join(', '));
+                // Liste leer, Seite zeigt fremde Hosts: anzeigen und melden.
+                const fremd = {};
+                (befund.gruende || []).forEach((g) => {
+                    if (String(g).startsWith('host:')) fremd[String(g).slice(5).toLowerCase()] = 'functional';
+                });
+                this.zeigeUndMeldeWiderspruch(fremd, 'anlass');
             }
 
             // ✅ Phase 6: Check if reconsent is required due to config changes
@@ -1136,6 +1146,14 @@
                 console.log('[Complyo] Kein Consent - zeige Banner');
                 this.render();
             }
+
+            // Stufe 3: Was der Blocker zurueckhaelt, ohne dass die Bannerliste einen
+            // Dienst dafuer kennt, zeigt der Banner und meldet es (einmal je Aufruf).
+            try {
+                this.warteBisGeladen(2500, 8000).then(() => {
+                    this.zeigeUndMeldeWiderspruch(this.erfasseWiderspruch(), 'blocker');
+                }).catch(() => {});
+            } catch (e) { /* nie den Banner stoeren */ }
             
             // ✅ Setup Footer-Links und andere Einstellungs-Trigger
             // Wird immer aufgerufen, wenn Services konfiguriert sind
@@ -1144,6 +1162,61 @@
             }, 500);
         }
         
+        // ====================================================================
+        // Widerspruch Blocker/Bannerliste (Stufe 3, Entscheidung E3, 30.11.2026)
+        // ====================================================================
+
+        /** Hosts, die der Blocker zurueckhaelt und die kein Dienst der Liste traegt. {host: kategorie} */
+        erfasseWiderspruch() {
+            const funde = {};
+            try {
+                const bekannt = [];
+                Object.values(this.serviceDetails || {}).forEach((liste) => (liste || []).forEach((dienst) => {
+                    let tpl = dienst && dienst.template;
+                    if (typeof tpl === 'string') { try { tpl = JSON.parse(tpl); } catch (e) { tpl = null; } }
+                    ((tpl && tpl.domains) || []).forEach((d) => bekannt.push(String(d).toLowerCase().replace(/^\./, '')));
+                }));
+                const gedeckt = (h) => bekannt.some((d) => d && (h === d || h.endsWith('.' + d)));
+                document.querySelectorAll('[data-complyo-blocked="true"]').forEach((el) => {
+                    const quelle = el.getAttribute('data-complyo-src') || el.getAttribute('data-src') || el.getAttribute('src') || '';
+                    try {
+                        const h = new URL(quelle, location.href).hostname.toLowerCase();
+                        if (h && h !== location.hostname && !gedeckt(h)) {
+                            funde[h] = el.getAttribute('data-complyo-consent') || 'functional';
+                        }
+                    } catch (e) { /* unlesbare Adresse */ }
+                });
+            } catch (e) { /* nichts melden */ }
+            return funde;
+        }
+
+        /**
+         * Zeigt ungeprueft geladene Hosts in ihrer Kategorie (Messung, keine Behauptung:
+         * "laedt auf dieser Website") und meldet sie dem Backend. Die Meldung traegt nur
+         * Hostnamen, keine Besucherdaten; das Backend prueft selbst im Browser, bevor es
+         * etwas in die Bannerliste schreibt.
+         */
+        zeigeUndMeldeWiderspruch(funde, quelle) {
+            try {
+                const hosts = Object.keys(funde || {}).filter((h) => /^[a-z0-9.-]+$/.test(h)).slice(0, 30);
+                if (!hosts.length) return;
+                const erlaubt = ['functional', 'analytics', 'marketing'];
+                hosts.forEach((h) => {
+                    const kat = erlaubt.includes(funde[h]) ? funde[h] : 'functional';
+                    this.ungepruefteHosts[kat] = this.ungepruefteHosts[kat] || [];
+                    if (!this.ungepruefteHosts[kat].includes(h)) this.ungepruefteHosts[kat].push(h);
+                });
+                if (this._widerspruchGemeldet) return;
+                this._widerspruchGemeldet = true;
+                fetch(`${API_BASE}/api/cookie-compliance/widerspruch`, {
+                    method: 'POST',
+                    keepalive: true,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ site_id: this.siteId, hosts, quelle })
+                }).catch(() => {});
+            } catch (e) { /* nie den Banner stoeren */ }
+        }
+
         // ====================================================================
         // Selbstabschaltung: Anlass für einen Banner
         // ====================================================================
@@ -3521,6 +3594,7 @@
 
             categories.forEach(cat => {
                 const services = this.serviceDetails[cat.key] || [];
+                const ungeprueft = (this.ungepruefteHosts || {})[cat.key] || [];
                 const isChecked = this.categorySelections[cat.key];
                 
                 html += `
@@ -3555,7 +3629,18 @@
                                         </div>
                                     `).join('')}
                                 </div>
-                            ` : '<p style="font-size: 12px; color: #9ca3af; padding: 8px 0;">Keine Services in dieser Kategorie.</p>'}
+                            ` : (ungeprueft.length ? '' : '<p style="font-size: 12px; color: #9ca3af; padding: 8px 0;">Keine Services in dieser Kategorie.</p>')}
+                            ${ungeprueft.length > 0 ? `
+                                <div class="cps-details-section cps-ungeprueft">
+                                    <div class="cps-details-title">Weitere Anbieter, die diese Website lädt (${ungeprueft.length})</div>
+                                    ${ungeprueft.map(h => `
+                                        <div class="cps-details-row">
+                                            <span class="cps-details-label">${sanitizeText(h)}</span>
+                                            <span class="cps-details-value">Noch keinem bekannten Dienst zugeordnet; die Zuordnung wird geprüft.</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                 `;

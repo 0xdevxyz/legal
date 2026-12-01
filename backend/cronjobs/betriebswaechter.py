@@ -800,6 +800,68 @@ def bewerte_einbau(site_id: str, seite: str, status: int, html: str) -> tuple:
     return None, None
 
 
+COOKIE_WIDGET_ADRESSE = "cookie-compliance.js"
+
+
+def bewerte_banner_leer(site_id: str, status, html: str) -> str:
+    """Befundtext, wenn die Seite den Cookie-Banner mit DIESER Kennung einbindet."""
+    if status is None or status >= 400:
+        return ""
+    if COOKIE_WIDGET_ADRESSE in html and kennung_steht_dabei(html, site_id):
+        return (f"{site_id}: der Cookie-Banner ist eingebunden, die Konfiguration wurde aber nie "
+                f"gescannt. Besucher sehen leere Kategorien und koennen nichts einwilligen. "
+                f"Abhilfe: docker exec complyo-backend python tools/rescan_alle.py --site {site_id} --anwenden")
+    return ""
+
+
+async def pruefe_banner_leer() -> list:
+    """Banner Stufe 3 (Plan complyo-banner-verlaesslich): Banner sichtbar, Liste leer.
+
+    Gefaehrlich ist nicht die leere Liste (die Selbstabschaltung laesst den Banner
+    dann weg, wenn der Scan nichts fand), sondern die NIE gescannte Konfiguration:
+    dann darf der Banner nicht weg und zeigt leere Kategorien. Gemessen wird am
+    ausgelieferten HTML, ob die Seite das Banner-Widget mit ihrer Kennung einbindet.
+    Einmal taeglich im Fenster der Einbaupruefung.
+    """
+    if datetime.now().hour != EINBAU_PRUEFSTUNDE:
+        return []
+    import asyncpg
+    try:
+        import aiohttp
+    except Exception as e:
+        return [("banner-leer-unpruefbar", f"Banner-Pruefung nicht moeglich: {e}")]
+    conn = await asyncpg.connect(DATABASE_URL)
+    try:
+        zeilen = await conn.fetch(
+            "SELECT site_id, last_scan_url FROM cookie_banner_configs "
+            "WHERE is_active = true AND scan_completed_at IS NULL ORDER BY site_id")
+    finally:
+        await conn.close()
+    befunde = []
+    zeitlimit = aiohttp.ClientTimeout(total=EINBAU_ZEITLIMIT)
+    async with aiohttp.ClientSession(timeout=zeitlimit) as sitzung:
+        for zeile in zeilen:
+            site_id = zeile["site_id"]
+            seite = zeile["last_scan_url"]
+            if not seite:
+                kopf, _, endung = site_id.rpartition("-")
+                if not kopf or not endung.isalpha():
+                    continue
+                seite = f"https://{kopf}.{endung}"
+            if not str(seite).startswith("http"):
+                seite = f"https://{seite}"
+            try:
+                async with sitzung.get(seite, headers={"User-Agent": EINBAU_KENNUNG},
+                                       allow_redirects=True) as antwort:
+                    status, html = antwort.status, await antwort.text()
+            except Exception:
+                continue  # unerreichbare Kundenseite ist ein eigenes Thema
+            text = bewerte_banner_leer(site_id, status, html)
+            if text:
+                befunde.append((f"banner-leer:{site_id}", text))
+    return befunde
+
+
 async def pruefe_einbau() -> list:
     """Freigegebene Reparaturen, die ihre Seite nie erreichen.
 
@@ -1002,6 +1064,10 @@ async def main() -> int:
     except Exception as e:
         befunde.append(("einbau-pruefung-abgestuerzt",
                         f"Prüfung des Widget-Einbaus fehlgeschlagen: {e}"))
+    try:
+        befunde.extend(await pruefe_banner_leer())
+    except Exception as e:
+        befunde.append(("banner-leer-pruefung-abgestuerzt", f"Prüfung leerer Banner fehlgeschlagen: {e}"))
     try:
         befunde.extend(pruefe_cronlaeufe())
     except Exception as e:

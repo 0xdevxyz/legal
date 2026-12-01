@@ -78,6 +78,9 @@ EXEMPT_PATHS: Set[str] = {
     # no Bearer token, so the double-submit CSRF check can never succeed and
     # would silently drop every consent log (DSGVO Art. 7 proof of consent).
     "/api/cookie-compliance/consent",
+    # Widerspruchsmeldung des Banners (Stufe 3, 01.12.2026): gleicher Fall wie /consent,
+    # cross-origin von der Kundendomain. Traegt nur Hostnamen und schreibt nichts selbst.
+    "/api/cookie-compliance/widerspruch",
     "/api/ab-tests/track",
     "/api/widgets/analytics",
     "/health",

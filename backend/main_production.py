@@ -302,6 +302,7 @@ _PUBLIC_WIDGET_PREFIXES = (
     "/api/cookie-compliance/config",
     "/api/cookie-compliance/services",
     "/api/cookie-compliance/consent",
+    "/api/cookie-compliance/widerspruch",
     "/api/cookie-compliance/geo-check",
     "/api/cookie-compliance/reconsent-check",
     "/api/ab-tests/track",

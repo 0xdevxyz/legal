@@ -833,6 +833,26 @@ def compute_config_hash(services) -> str:
 # Consent Logging Endpoints
 # ============================================================================
 
+class WiderspruchMeldung(BaseModel):
+    """Meldung des Widgets: Hosts ohne passenden Dienst im Banner (Stufe 3, E3)."""
+    site_id: str = Field(..., min_length=3, max_length=120, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    hosts: List[str] = Field(default_factory=list, max_length=30)
+    quelle: str = Field("blocker", pattern=r"^(blocker|anlass)$")
+
+
+@router.post("/api/cookie-compliance/widerspruch", status_code=202,
+             dependencies=[Depends(rate_limit("cookie_widerspruch", 10, 60))])
+async def widerspruch_melden(meldung: WiderspruchMeldung,
+                             db_pool: asyncpg.Pool = Depends(get_db_connection)):
+    """Oeffentlich wie /consent (laeuft auf der Kundendomain). Traegt nur Hostnamen,
+    keine Besucherdaten. Schreibt nie selbst in den Banner: sie reiht nur eine
+    Pruefstufe im Browser ein, die nach derselben Regel ergaenzt wie der Wochenlauf
+    (compliance_engine.cookie_pruefstufe.widerspruch)."""
+    from compliance_engine import cookie_pruefstufe
+    erg = await cookie_pruefstufe.widerspruch(db_pool, meldung.site_id, meldung.hosts, meldung.quelle)
+    return {"zustand": erg.get("zustand")}
+
+
 @router.post("/api/cookie-compliance/consent")
 async def log_consent(
     consent: ConsentLog,

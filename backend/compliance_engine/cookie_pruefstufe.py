@@ -599,7 +599,7 @@ async def _eine_runde(job: Dict[str, Any]) -> None:
             zusatz = await anwenden(pool, site_id, bew["neu"])
             job["hinzugefuegt"] = zusatz
             job["angewendet"] = True
-            if zusatz and job.get("quelle") == "woche":
+            if zusatz and job.get("quelle") in ("woche", "widerspruch"):
                 await melde_neue_dienste(pool, site_id, zusatz, job["url"])
         elif job.get("anwenden"):
             job["angewendet"] = True
@@ -800,6 +800,64 @@ async def melde_neue_dienste(pool, site_id: str, zusatz: List[str], url: str) ->
     except Exception as e:
         logger.warning(f"[Pruefstufe] Mail neue Dienste {site_id} nicht verschickt: {e}")
         return False
+
+
+WIDERSPRUCH_ABSTAND_S = _int_env("COMPLYO_WIDERSPRUCH_ABSTAND", 6 * 3600, minimum=0)
+_HOST = __import__("re").compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
+
+
+async def widerspruch(pool, site_id: str, hosts: List[str], quelle: str = "blocker") -> Dict[str, Any]:
+    """Das Widget meldet Hosts, die auf der Kundenseite laden (oder vom Blocker
+    zurueckgehalten wurden), waehrend die Bannerliste dazu keinen Dienst kennt.
+
+    Plan Stufe 3, Entscheidung E3 (Daniel, 30.11.2026). Die Meldung kommt ohne
+    Anmeldung von der Kundendomain; sie darf deshalb NIE selbst etwas in den Banner
+    schreiben (sonst koennte jeder fremde Banner aufblaehen). Sie ist nur ein Anlass:
+    stimmt ein gemeldeter Host mit einem Katalogdienst ueberein, der im Banner fehlt,
+    oder ist die Liste leer, reiht sie eine Pruefstufe im Browser mit Anwenden ein.
+    Was ergaenzt wird, entscheidet der eigene Browserlauf, nach derselben Regel wie
+    der Wochenlauf. Hoechstens ein Anlass je Website und WIDERSPRUCH_ABSTAND_S.
+    Wirft nie.
+    """
+    try:
+        hosts = sorted({h.strip().lower().rstrip(".") for h in (hosts or [])
+                        if isinstance(h, str) and _HOST.match(h.strip().lower().rstrip("."))})[:30]
+        if not hosts or pool is None:
+            return {"zustand": "nichts"}
+        zeile = await pool.fetchrow(
+            "SELECT services, last_scan_url, is_active FROM cookie_banner_configs WHERE site_id = $1", site_id)
+        if not zeile or zeile["is_active"] is not True:
+            return {"zustand": "unbekannt"}
+        bekannt = _als_objekt(zeile["services"], [])
+        bekannt = {k for k in bekannt if isinstance(k, str)} if isinstance(bekannt, list) else set()
+        _, index = await _katalog_laden(pool)
+        zugeordnet = set()
+        for h in hosts:
+            status_, dienst, _ = zuordnen(f"https://{h}/", index)
+            if status_ == "eindeutig" and dienst:
+                zugeordnet.add(dienst)
+        fehlend = sorted(zugeordnet - bekannt)
+        if not fehlend and bekannt:
+            return {"zustand": "bekannt"}
+        r = await _redis()
+        schluessel = f"cookie:widerspruch:{site_id}"
+        if r is not None:
+            try:
+                if not await r.set(schluessel, "1", ex=max(1, WIDERSPRUCH_ABSTAND_S), nx=True):
+                    return {"zustand": "bereits_gemeldet"}
+            except Exception:
+                pass
+        url = url_fuer(site_id, zeile["last_scan_url"])
+        if not url:
+            return {"zustand": "keine_adresse"}
+        antwort = await einreihen(site_id, url, pool=pool, anwenden_ja=True, prio=PRIO_ANONYM,
+                                  quelle="widerspruch")
+        logger.warning(f"[Pruefstufe] WIDERSPRUCH {site_id} ({quelle}): Hosts {hosts[:5]}, "
+                       f"fehlend {fehlend or 'Liste leer'}, Pruefung {antwort.get('zustand')}")
+        return {"zustand": "geprueft_wird", "fehlend": fehlend}
+    except Exception as e:
+        logger.warning(f"[Pruefstufe] Widerspruch {site_id} nicht verarbeitet: {e}")
+        return {"zustand": "fehler"}
 
 
 async def starte() -> None:
