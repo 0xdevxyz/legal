@@ -18,3 +18,7 @@ if (SENTRY_DSN) {
     ],
   })
 }
+
+// Seit @sentry/nextjs 10 Pflicht, damit Seitenwechsel gemessen werden.
+// Ohne DSN ist Sentry nicht initialisiert und der Aufruf tut nichts.
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

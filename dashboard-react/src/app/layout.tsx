@@ -3,12 +3,7 @@ import type { Metadata } from 'next'
 import './globals.css'
 import Script from 'next/script'
 import Providers from './providers'
-import dynamic from 'next/dynamic'
-
-const SidebarLayout = dynamic(
-  () => import('@/components/dashboard/SidebarLayout').then((m) => m.SidebarLayout),
-  { ssr: false }
-)
+import { SidebarLayoutOhneSSR as SidebarLayout } from '@/components/dashboard/SidebarLayoutOhneSSR'
 
 export const metadata: Metadata = {
   title: 'Complyo Dashboard - KI-gestützte Website-Compliance',

@@ -1,4 +1,5 @@
 import { Search, Home, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
 export default function NotFound() {
   return (
@@ -14,13 +15,13 @@ export default function NotFound() {
           Die angeforderte Seite existiert nicht oder wurde verschoben.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <a
+          <Link
             href="/"
             className="text-white inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors"
           >
             <Home className="w-4 h-4" />
             Zum Dashboard
-          </a>
+          </Link>
           <a
             href="javascript:history.back()"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 dark:bg-zinc-800 bg-gray-100 hover:bg-gray-600 rounded-lg font-medium transition-colors"

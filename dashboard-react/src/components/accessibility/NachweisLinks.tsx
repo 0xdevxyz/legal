@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Check, Clock, Copy, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
 import { getApiClient } from '@/lib/api-client';
+import Link from 'next/link';
 
 /**
  * Der oeffentliche Pruefnachweis, aus Sicht des Kunden.
@@ -152,7 +153,7 @@ function WebsiteZeile({ w }: { w: NachweisWebsite }) {
       ) : (
         <p className="mt-3 text-sm text-gray-600 dark:text-zinc-400">
           Sobald Sie diese Website auf Barrierefreiheit{' '}
-          <a href="/" className="underline text-blue-700 dark:text-blue-400">scannen</a>{' '}
+          <Link href="/" className="underline text-blue-700 dark:text-blue-400">scannen</Link>{' '}
           und Reparaturen{' '}
           <a href="/accessibility/worklist" className="underline text-blue-700 dark:text-blue-400">freigeben</a>,
           entsteht hier der Nachweis. Die Adressen bleiben dabei fest, Sie können sie

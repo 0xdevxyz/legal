@@ -1,8 +1,10 @@
 /** @type {import('next').NextConfig} */
-const { withSentryConfig } = require('@sentry/nextjs')
+const { withSentryConfig } = require('@sentry/nextjs/config')
 
 const nextConfig = {
   output: 'standalone',
+  // Kein X-Powered-By: Next.js (Sicherheitsbericht 01.12.2026, N1)
+  poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -78,7 +80,12 @@ const nextConfig = {
   },
   
   images: {
-    domains: ['complyo.de', 'app.complyo.de', 'api.complyo.de'],
+    // `domains` ist seit Next 15 veraltet; remotePatterns erlaubt nur https.
+    remotePatterns: [
+      { protocol: 'https', hostname: 'complyo.de' },
+      { protocol: 'https', hostname: 'app.complyo.de' },
+      { protocol: 'https', hostname: 'api.complyo.de' },
+    ],
     unoptimized: process.env.NODE_ENV === 'development',
   },
   
@@ -93,6 +100,7 @@ module.exports = withSentryConfig(nextConfig, {
   project: process.env.SENTRY_PROJECT || 'dashboard',
   authToken: process.env.SENTRY_AUTH_TOKEN,
   tunnelRoute: '/monitoring',
-  hideSourceMaps: true,
-  disableLogger: true,
+  // hideSourceMaps entfiel mit Sentry 9 (Source-Maps werden nach dem Upload
+  // ohnehin geloescht), disableLogger heisst seit 10.x so:
+  webpack: { treeshake: { removeDebugLogging: true } },
 });

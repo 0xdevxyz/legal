@@ -6,7 +6,7 @@ import FooterSection from '@/components/saas-landing/FooterSection';
 
 // Bereiche, die den Marketing-Rahmen nicht bekommen: die Admin-Oberflaeche
 // hat ihre eigene Navigation, die Bestaetigungsseite soll niemanden ablenken.
-const OHNE_RAHMEN = ['/admin', '/verify-email'];
+const OHNE_RAHMEN = ['/verify-email'];
 
 export default function Seitengeruest({ children }: { children: React.ReactNode }) {
   const pfad = usePathname() || '/';

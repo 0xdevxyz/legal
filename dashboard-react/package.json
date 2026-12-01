@@ -24,11 +24,11 @@
     "@radix-ui/react-label": "^2.1.8",
     "@radix-ui/react-select": "^2.2.6",
     "@radix-ui/react-switch": "^1.2.6",
-    "@sentry/nextjs": "^10.53.1",
+    "@sentry/nextjs": "^10.78.0",
     "@tanstack/react-query": "^5.50.1",
     "@types/node": "^20.14.11",
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.19",
     "axios": "^1.7.2",
     "class-variance-authority": "^0.7.1",
@@ -36,17 +36,17 @@
     "date-fns": "^3.6.0",
     "dompurify": "^3.2.3",
     "firebase": "^12.4.0",
-    "lucide-react": "^0.408.0",
-    "next": "^14.2.32",
+    "lucide-react": "^0.577.0",
+    "next": "^15.5.29",
     "next-auth": "^5.0.0-beta.28",
     "next-themes": "^0.4.6",
-    "postcss": "^8.4.39",
+    "postcss": "^8.5.34",
     "qrcode": "^1.5.4",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-syntax-highlighter": "^15.6.6",
     "recharts": "^2.12.7",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^2.4.0",
     "tailwindcss": "^3.4.6",
     "typescript": "^5.5.3",
@@ -59,7 +59,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react-syntax-highlighter": "^15.5.13",
     "eslint": "^8.57.0",
-    "eslint-config-next": "14.2.5",
+    "eslint-config-next": "^15.5.29",
     "husky": "^9.0.0",
     "lint-staged": "^15.0.0"
   },
@@ -68,5 +68,8 @@
       "eslint --fix",
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "postcss": "$postcss"
   }
 }

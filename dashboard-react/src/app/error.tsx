@@ -29,6 +29,8 @@ export default function GlobalError({
             <RotateCcw className="w-4 h-4" />
             Erneut versuchen
           </button>
+          {/* Bewusst kein <Link>: nach einem Fehler soll die Seite komplett neu laden. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 dark:bg-zinc-800 bg-gray-100 hover:bg-gray-600 rounded-lg font-medium transition-colors"

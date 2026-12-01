@@ -7,6 +7,9 @@ const nextConfig = {
   },
   
   trailingSlash: true,
+
+  // Kein X-Powered-By: Next.js (Sicherheitsbericht 01.12.2026, N1)
+  poweredByHeader: false,
   
   // Sicherheitskopfzeilen setzt ausschliesslich nginx
   // (/etc/nginx/sites-available/complyo.de, Kopie in nginx/complyo.de).
@@ -24,7 +27,11 @@ const nextConfig = {
   // gemessen wird deshalb immer live hinter nginx.
   
   images: {
-    domains: ['complyo.de', 'api.complyo.de'],
+    // `domains` ist seit Next 15 veraltet; remotePatterns erlaubt nur https.
+    remotePatterns: [
+      { protocol: 'https', hostname: 'complyo.de' },
+      { protocol: 'https', hostname: 'api.complyo.de' },
+    ],
     unoptimized: process.env.NODE_ENV === 'development',
   },
   

@@ -21,6 +21,7 @@ import {
 import { getApiClient } from '@/lib/api-client';
 import { useDashboardStore, selectAnalysisData } from '@/stores/dashboard';
 import type { ComplianceAnalysis, ComplianceIssue } from '@/types/api';
+import Link from 'next/link';
 
 const api = getApiClient();
 
@@ -189,7 +190,7 @@ export default function AbmahnRadar() {
           ) : (
             <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
               Keine Befunde im Zwischenspeicher.{' '}
-              <a href="/" className="text-blue-600 hover:underline">Scan starten</a>, um Befunde zuzuordnen.
+              <Link href="/" className="text-blue-600 hover:underline">Scan starten</Link>, um Befunde zuzuordnen.
             </p>
           )}
 

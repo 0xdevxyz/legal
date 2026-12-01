@@ -370,7 +370,7 @@ const AnordnenModus: React.FC<AnordnenModusProps> = ({ lay, kontext, verfuegbar,
 interface AnordnenLeisteProps {
   lay: LayoutApi;
   verfuegbar: (id: string) => boolean;
-  ueberschriftRef: React.RefObject<HTMLHeadingElement>;
+  ueberschriftRef: React.RefObject<HTMLHeadingElement | null>;
   onFertig: () => void;
   onEinblenden: (id: string) => void;
   onZuruecksetzen: () => void;
