@@ -2,8 +2,8 @@
 
 Wozu (Plan complyo-banner-verlaesslich, Stufe 2, Entscheidung E2 vom 30.11.2026):
 Dienste entstanden bis dahin nur durch einen Handscan im Assistenten. Vier
-Konfigurationen waren nie gescannt, vier vor dem Katalog-Fix vom 19.10.; nach einem
-Katalog-Update gab es keinen Rescan. Dieses Werkzeug laeuft nach jedem Katalog-Update
+Konfigurationen waren nie gescannt, vier vor dem Katalog-Fix vom 19.10.; nach einer
+Katalogaenderung lief kein Rescan. Dieses Werkzeug laeuft nach jeder Katalogaenderung
 und einmalig fuer den Bestand.
 
 Aufruf im Backend-Container (Browser und Datenbank sind dort):
