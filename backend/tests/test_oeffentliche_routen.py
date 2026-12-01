@@ -68,6 +68,9 @@ ERLAUBT = {
     ("GET", "/api/cookie-compliance/blocking-config/{site_id}"),
     ("GET", "/api/cookie-compliance/consent-mode-config/{site_id}"),
     ("GET", "/api/cookie-compliance/reconsent-check/{site_id}"),
+    # Banner Stufe 3 (01.12.2026): Widerspruch Blocker/Bannerliste, nur Hostnamen,
+    # 10/min je IP, schreibt nie selbst (reiht nur eine Pruefstufe ein).
+    ("POST", "/api/cookie-compliance/widerspruch"),
     ("GET", "/api/cookie-compliance/geo-check"),
     ("GET", "/api/cookie-compliance/policy/{site_id}"),
     ("GET", "/cookie-richtlinie/{site_id}"),
