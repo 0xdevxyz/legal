@@ -124,6 +124,37 @@ ROUTEN_ANGEMELDET = [
     "/api/cookie-compliance/my-config",
     "/api/accessibility/agency/worklist",
 ]
+# Aussenwaechter (Nachtschicht 01.12.2026): dieselben Routen OHNE Anmeldung, und zwar
+# ueber den oeffentlichen Weg (nginx), wie ein Fremder sie sieht. Jede Antwort ausser
+# 401/403 ist ein Befund. Anlass: GET /api/v2/dashboard/stats?user_id=N lieferte seit
+# 11/2025 die Scans jedes Kontos, kein Waechter fragte je ohne Anmeldung nach.
+AUSSEN_BASIS = os.getenv("WAECHTER_AUSSEN_BASIS", "https://api.complyo.de")
+ROUTEN_NUR_ANGEMELDET = ROUTEN_ANGEMELDET + [
+    "/api/v2/dashboard/stats?user_id=1",
+    "/api/v2/dashboard/stats?user_id=5",
+]
+
+
+async def pruefe_aussen_ohne_anmeldung() -> list:
+    try:
+        import aiohttp
+    except Exception as e:
+        return [("aussen-unpruefbar", f"Aussenwaechter nicht moeglich: {e}")]
+    offen = []
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=ROUTEN_ZEITLIMIT)) as sitzung:
+        for pfad in ROUTEN_NUR_ANGEMELDET:
+            try:
+                async with sitzung.get(AUSSEN_BASIS + pfad, allow_redirects=False) as antwort:
+                    if antwort.status not in (401, 403):
+                        offen.append(f"{pfad} → {antwort.status}")
+            except Exception:
+                continue  # Netz weg meldet pruefe_kernrouten
+    if offen:
+        return [("aussen-ohne-anmeldung-" + ";".join(sorted(o.split(" ")[0] for o in offen)),
+                 "Ohne Anmeldung erreichbar (erwartet 401/403): " + "; ".join(offen))]
+    return []
+
+
 # Konto, in dessen Namen die angemeldeten Routen geprüft werden.
 WAECHTER_KONTO_ID = int(os.getenv("WAECHTER_KONTO_ID", "5"))
 ROUTEN_ZEITLIMIT = 25
@@ -1044,6 +1075,7 @@ async def main() -> int:
                         f"Datenbank-Checks fehlgeschlagen: {e}"))
     try:
         befunde.extend(await pruefe_kernrouten())
+        befunde.extend(await pruefe_aussen_ohne_anmeldung())
         befunde.extend(await pruefe_scanpfad())
         befunde.extend(pruefe_neustarts())
     except Exception as e:

@@ -25,3 +25,13 @@ def test_keine_route_im_dashboard_router_nimmt_user_id_aus_der_abfrage():
     for route in dashboard_routes.dashboard_router.routes:
         namen = {p.name for p in route.dependant.query_params}
         assert "user_id" not in namen, f"{route.path} nimmt user_id aus der Abfrage"
+
+
+def test_aussenwaechter_fragt_ohne_anmeldung_nach():
+    """Der Betriebswaechter prueft stuendlich von aussen, dass diese Route 401/403 liefert."""
+    import pytest
+    pytest.importorskip("feedparser")
+    from cronjobs import betriebswaechter as bw
+    assert any(p.startswith("/api/v2/dashboard/stats") for p in bw.ROUTEN_NUR_ANGEMELDET)
+    assert set(bw.ROUTEN_ANGEMELDET) <= set(bw.ROUTEN_NUR_ANGEMELDET)
+    assert "await pruefe_aussen_ohne_anmeldung()" in open(bw.__file__, encoding="utf-8").read()
