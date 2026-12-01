@@ -48,6 +48,7 @@ Fehler bleibt das Ergebnis des HTML-Scans stehen.
 
 import asyncio
 import itertools
+import hashlib
 import json
 import logging
 import os
@@ -74,6 +75,14 @@ WIEDERHOLSPERRE_S = _int_env("COMPLYO_PRUEFSTUFE_SPERRE", 600, minimum=0)
 WOCHE_AKTIV = os.getenv("COMPLYO_PRUEFSTUFE_WOCHE", "1") != "0"
 WOCHE_PRO_STUNDE = _int_env("COMPLYO_PRUEFSTUFE_WOCHE_PRO_STUNDE", 6)
 WOCHE_ABSTAND_S = 7 * 24 * 3600
+# Entscheidung E2 (Daniel, 30.11.2026): der Wochenlauf ergaenzt Dienste selbst, nur
+# hinzufuegen, nie entfernen, und loest die Neu-Einwilligung aus. Ein zu voller
+# Banner ist rechtlich das kleinere Risiko als ein leerer. Bis dahin schrieb er nur
+# eine Logzeile "ABWEICHUNG", die niemand las (loqal.io: GA4 geblockt, Banner kannte
+# es nicht, Besucher konnten nicht einwilligen).
+WOCHE_ANWENDEN = os.getenv("COMPLYO_PRUEFSTUFE_WOCHE_ANWENDEN", "1") != "0"
+# Mail an den Inhaber, wenn der Wochenlauf Dienste ergaenzt hat (E2: "mit Mail").
+DIENSTE_MAIL = os.getenv("COMPLYO_DIENSTE_MAIL", "1") != "0"
 ERGEBNIS_TTL_S = 8 * 24 * 3600
 KATALOG_TTL_S = 600
 SPEICHER_MAX = 2000          # Ergebnisse im Prozess, älteste zuerst raus
@@ -422,11 +431,29 @@ async def _bestehende_dienste(pool, site_id: str) -> Optional[List[str]]:
     return [k for k in v if isinstance(k, str)] if isinstance(v, list) else []
 
 
+def config_hash(services) -> str:
+    """Derselbe Hash wie cookie_compliance_routes.compute_config_hash.
+
+    Hier nachgebaut, damit dieses Modul die Routen (FastAPI) nicht laden muss; ein
+    Waechter haelt beide gleich (tests/test_dienste_pflege.py).
+    """
+    items = sorted(
+        json.dumps(s, sort_keys=True, ensure_ascii=False, default=str)
+        for s in (services or [])
+    )
+    return hashlib.sha256(("[" + ",".join(items) + "]").encode("utf-8")).hexdigest()
+
+
 async def anwenden(pool, site_id: str, neu: List[str]) -> List[str]:
     """Fügt Dienste zur Konfiguration hinzu. Rückgabe: wirklich ergänzte Schlüssel.
 
     Lesen, vereinigen, nur schreiben, wenn sich zwischenzeitlich nichts geändert
     hat (der HTML-Scan kann gleichzeitig dieselbe Zeile setzen).
+
+    Mit den Diensten aendert sich der Zweck der Einwilligung: config_hash wird
+    nachgezogen und requires_reconsent gesetzt, genau wie beim Speichern im
+    Dashboard. Bis 01.12.2026 blieb der Hash stehen, Besucher mit alter
+    Einwilligung sahen neue Dienste nie.
     """
     if not neu:
         return []
@@ -438,9 +465,12 @@ async def anwenden(pool, site_id: str, neu: List[str]) -> List[str]:
         if not zusatz:
             return []
         res = await pool.execute(
-            "UPDATE cookie_banner_configs SET services = $2::jsonb, updated_at = NOW() "
+            "UPDATE cookie_banner_configs SET services = $2::jsonb, updated_at = NOW(), "
+            "requires_reconsent = CASE WHEN config_hash IS NOT NULL AND config_hash IS DISTINCT FROM $4 "
+            "THEN true ELSE requires_reconsent END, config_hash = $4 "
             "WHERE site_id = $1 AND services = $3::jsonb",
             site_id, json.dumps(bestehend + zusatz), json.dumps(bestehend),
+            config_hash(bestehend + zusatz),
         )
         if str(res).endswith(" 1"):
             return zusatz
@@ -569,6 +599,8 @@ async def _eine_runde(job: Dict[str, Any]) -> None:
             zusatz = await anwenden(pool, site_id, bew["neu"])
             job["hinzugefuegt"] = zusatz
             job["angewendet"] = True
+            if zusatz and job.get("quelle") == "woche":
+                await melde_neue_dienste(pool, site_id, zusatz, job["url"])
         elif job.get("anwenden"):
             job["angewendet"] = True
 
@@ -578,8 +610,10 @@ async def _eine_runde(job: Dict[str, Any]) -> None:
                 f"[Pruefstufe] {site_id}: neu={bew['neu']} angewendet={job['hinzugefuegt']} "
                 f"mehrdeutig={list(bew['mehrdeutig'])[:5]} unbekannt={list(bew['unbekannte_fremdhosts'])[:5]}"
             )
-        if job.get("quelle") == "woche" and bew["neu"]:
+        if job.get("quelle") == "woche" and bew["neu"] and not job.get("hinzugefuegt"):
             logger.warning(f"[Pruefstufe] ABWEICHUNG {site_id}: Browser sieht {bew['neu']}, Banner kennt sie nicht")
+        elif job.get("quelle") == "woche" and job.get("hinzugefuegt"):
+            logger.warning(f"[Pruefstufe] ERGAENZT {site_id}: {job['hinzugefuegt']} (Wochenlauf, Neu-Einwilligung)")
     except asyncio.CancelledError:
         job["zustand"] = FEHLGESCHLAGEN
         job["fehler"] = "Dienst wurde neu gestartet."
@@ -643,14 +677,19 @@ async def _woche_runde() -> None:
     frei = WOCHE_PRO_STUNDE - len(_woche_starts)
     if frei <= 0 or _queue.qsize() >= ARBEITER_ANZAHL:
         return  # Nutzer zuerst
+    # Alle aktiven Konfigurationen, nicht nur gescannte: gerade die nie gescannten
+    # (osteopathie-limbach-de, zahnarztpraxis-mittweida-de) haben leere Banner.
     rows = await pool.fetch(
         "SELECT site_id, last_scan_url FROM cookie_banner_configs "
-        "WHERE is_active = true AND last_scan_url IS NOT NULL AND last_scan_url <> '' ORDER BY site_id"
+        "WHERE is_active = true ORDER BY site_id"
     )
     for row in rows:
         if frei <= 0:
             break
         sid = row["site_id"]
+        url = url_fuer(sid, row["last_scan_url"])
+        if not url:
+            continue
         j = _jobs.get(sid)
         if j and j["zustand"] in (WARTEND, LAEUFT):
             continue
@@ -660,11 +699,107 @@ async def _woche_runde() -> None:
             return
         if zuletzt and jetzt - float(zuletzt) < WOCHE_ABSTAND_S:
             continue
-        antwort = await einreihen(sid, row["last_scan_url"], pool=pool, anwenden_ja=False,
+        antwort = await einreihen(sid, url, pool=pool, anwenden_ja=WOCHE_ANWENDEN,
                                   prio=PRIO_WOCHE, quelle="woche")
         if antwort.get("zustand") == WARTEND:
             _woche_starts.append(jetzt)
             frei -= 1
+
+
+def url_fuer(site_id: str, last_scan_url: Optional[str]) -> Optional[str]:
+    """Adresse einer Konfiguration: zuletzt gescannte, sonst aus der site_id.
+
+    complyo-de -> https://complyo.de, reinhardt-coffee -> https://reinhardt.coffee:
+    nur das letzte Bindestrich-Stueck ist die Endung. Platzhalter wie example-com
+    fallen heraus.
+    """
+    if last_scan_url and str(last_scan_url).strip():
+        u = str(last_scan_url).strip()
+        return u if u.startswith("http") else f"https://{u}"
+    kopf, _, endung = (site_id or "").rpartition("-")
+    if not kopf or not endung.isalpha() or kopf in ("example", "test", "unknown"):
+        return None
+    return f"https://{kopf}.{endung}"
+
+
+async def pruefe_sofort(pool, site_id: str, url: str, html_keys: Optional[List[str]] = None,
+                        anwenden_ja: bool = False) -> Dict[str, Any]:
+    """Ein Browser-Lauf ohne Schlange, fuer Werkzeuge ausserhalb des Backends
+    (tools/rescan_alle.py laeuft per docker exec in einem eigenen Prozess, dort gibt
+    es keine Arbeiter). Dieselbe Bewertung und dieselbe Anwendung wie _eine_runde.
+    Wirft bei Fehlern; der Aufrufer entscheidet.
+    """
+    katalog, index = await _katalog_laden(pool)
+    async with _browser_semaphor():
+        ergebnis = await asyncio.wait_for(_browser_lauf(url, katalog), timeout=JOB_ZEIT_S)
+    if getattr(ergebnis, "error", None):
+        raise RuntimeError(f"Browser-Scan: {ergebnis.error}")
+    bekannt = await _bestehende_dienste(pool, site_id) or []
+    bekannt = sorted(set(bekannt) | set(html_keys or []))
+    bew = bewerte(
+        [{"url": r.url} for r in ergebnis.requests],
+        [{"name": c.name} for c in ergebnis.cookies],
+        url, index, bekannt,
+    )
+    zusatz = await anwenden(pool, site_id, bew["neu"]) if anwenden_ja and bew["neu"] else []
+    return {"bewertung": bew, "hinzugefuegt": zusatz}
+
+
+async def melde_neue_dienste(pool, site_id: str, zusatz: List[str], url: str) -> bool:
+    """Mail an den Inhaber der Konfiguration: diese Dienste stehen jetzt im Banner.
+
+    Nur Messung, keine Rechtsaussage (Haftungslinie): was der Browser gesehen hat
+    und was complyo daraufhin getan hat. Wirft nie; False heisst nicht verschickt.
+    """
+    if not DIENSTE_MAIL or not zusatz:
+        return False
+    try:
+        zeile = await pool.fetchrow(
+            "SELECT u.email, u.full_name FROM cookie_banner_configs c JOIN users u ON u.id = c.user_id "
+            "WHERE c.site_id = $1", site_id)
+        if not zeile or not zeile.get("email"):
+            return False
+        namen = {r["service_key"]: r["name"] for r in await pool.fetch(
+            "SELECT service_key, name FROM cookie_services WHERE service_key = ANY($1::text[])",
+            list(zusatz))}
+        import mail_layout
+        from adressen import dashboard_url
+        from email_service import EmailService
+        host = host_von(url) or site_id
+        dienste = [namen.get(k, k) for k in zusatz]
+        betreff = f"complyo: neue Dienste auf {host} im Cookie-Banner"
+        absatz = (
+            f"Hallo, bei der wöchentlichen Prüfung von {mail_layout.escape(host)} hat complyo im Browser "
+            "Dienste gesehen, die Ihr Cookie-Banner noch nicht aufgeführt hat. Wir haben sie ergänzt, "
+            "damit Besucher dafür einwilligen können. Wer schon eingewilligt hatte, wird beim nächsten "
+            "Besuch neu gefragt."
+        )
+        html = mail_layout.seite(
+            betreff, betreff,
+            mail_layout.kopf("Ihr Cookie-Banner", "Neue Dienste ergänzt"),
+            mail_layout.text(absatz),
+            mail_layout.liste("Ergänzt", [mail_layout.escape(d) for d in dienste]),
+            mail_layout.text("Bitte sehen Sie kurz im Dashboard nach, ob das so stimmt. "
+                             "Wenn ein Dienst nicht zu Ihrer Website gehört, können Sie ihn dort entfernen."),
+            mail_layout.aktion("", "Zum Cookie-Banner", mail_layout.escape(
+                f"{dashboard_url()}/cookie-compliance", quote=True)),
+            mail_layout.gruss(),
+            mail_layout.fuss("Diese E-Mail wurde automatisch von complyo versendet.",
+                             mail_layout.rechtliches()),
+        )
+        text = (
+            f"Hallo,\n\nbei der wöchentlichen Prüfung von {host} hat complyo im Browser Dienste gesehen, "
+            "die Ihr Cookie-Banner noch nicht aufgeführt hat. Wir haben sie ergänzt:\n\n"
+            + "\n".join(f"- {d}" for d in dienste)
+            + "\n\nWer schon eingewilligt hatte, wird beim nächsten Besuch neu gefragt. "
+            f"Bitte sehen Sie kurz im Dashboard nach: {dashboard_url()}/cookie-compliance\n"
+        )
+        ok = await asyncio.to_thread(EmailService()._send_email, zeile["email"], betreff, html, text)
+        logger.warning(f"[Pruefstufe] Mail neue Dienste {site_id}: {'verschickt' if ok else 'NICHT verschickt'}")
+        return bool(ok)
+    except Exception as e:
+        logger.warning(f"[Pruefstufe] Mail neue Dienste {site_id} nicht verschickt: {e}")
+        return False
 
 
 async def starte() -> None:

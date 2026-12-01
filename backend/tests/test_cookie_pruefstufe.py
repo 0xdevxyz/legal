@@ -233,7 +233,7 @@ class FakePool:
             return None
         return {"services": json.dumps(self.cfg[site_id])}
 
-    async def execute(self, sql, site_id, neu_json, alt_json):
+    async def execute(self, sql, site_id, neu_json, alt_json, *rest):
         if self.vor_dem_schreiben:
             self.vor_dem_schreiben(self)
             self.vor_dem_schreiben = None
