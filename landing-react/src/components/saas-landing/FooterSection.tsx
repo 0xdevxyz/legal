@@ -15,10 +15,10 @@ export default function FooterSection() {
               Die KI-Compliance-Plattform für Websites. DSGVO, Cookie-Recht und Barrierefreiheit: automatisch geprüft, repariert und dokumentiert.
             </p>
             <a
-              href="/#anmeldung"
+              href="/#preise"
               className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
             >
-              Platz sichern
+              Tarife ansehen
             </a>
           </div>
 
@@ -28,6 +28,7 @@ export default function FooterSection() {
               {[
                 { label: 'BFSG-Check', href: '/bfsg-check/' },
                 { label: 'DSGVO-Check', href: '/dsgvo-website-check/' },
+                { label: 'Cookie Checker', href: '/cookie-checker/' },
                 { label: 'Barrierefreiheit testen', href: '/barrierefreiheit-website-testen/' },
                 { label: 'Ratgeber', href: '/ratgeber/' },
               ].map((l, i) => (

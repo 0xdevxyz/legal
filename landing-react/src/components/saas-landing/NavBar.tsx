@@ -10,7 +10,9 @@ import { Logo } from '@/components/Logo';
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.complyo.de';
 
 const LINKS = [
+  { label: 'Preise', href: '/#preise' },
   { label: 'Für Agenturen', href: '/#agentur' },
+  { label: 'Cookie Checker', href: '/cookie-checker/' },
   { label: 'BFSG-Check', href: '/bfsg-check/' },
   { label: 'DSGVO-Check', href: '/dsgvo-website-check/' },
   { label: 'Barrierefreiheit', href: '/barrierefreiheit-website-testen/' },
@@ -48,8 +50,8 @@ export default function NavBar() {
           </div>
 
           {/* Anmelden bleibt: Stripe ist live, es gibt zahlende Kunden mit
-              Zugang. Hauptknopf ist die Warteliste (Formular #anmeldung im
-              Hero der Startseite). */}
+              Zugang. Hauptknopf fuehrt seit 01.12.2026 zu den Tarifen der
+              Startseite (#preise), vorher zur Warteliste. */}
           <div className="hidden lg:flex items-center gap-4">
             <a
               href={APP_URL + '/login'}
@@ -58,10 +60,10 @@ export default function NavBar() {
               Anmelden
             </a>
             <a
-              href="/#anmeldung"
+              href="/#preise"
               className="text-sm bg-gray-900 hover:bg-gray-800 text-white font-semibold px-4 py-2 rounded-lg transition-colors"
             >
-              Platz sichern
+              Tarife ansehen
             </a>
           </div>
 
@@ -94,11 +96,11 @@ export default function NavBar() {
             ))}
             <div className="pt-3 mt-2 border-t border-gray-100 space-y-2">
               <a
-                href="/#anmeldung"
+                href="/#preise"
                 onClick={() => setOpen(false)}
                 className="block text-sm text-center bg-gray-900 text-white font-semibold rounded-lg px-4 py-2.5"
               >
-                Platz sichern
+                Tarife ansehen
               </a>
               <a
                 href={APP_URL + '/login'}
