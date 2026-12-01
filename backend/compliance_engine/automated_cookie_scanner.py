@@ -186,6 +186,8 @@ class CookieScanner:
                 context.on("request", lambda req: loaded_scripts.append(req.url) if req.resource_type == "script" else None)
 
                 page = await context.new_page()
+                from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+                await _browser_wache(context)
 
                 pages_to_scan = [url]
                 if follow_links > 0:

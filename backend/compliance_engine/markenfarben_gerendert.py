@@ -345,6 +345,8 @@ async def markenfarben_gerendert(url: str, timeout_s: float = 20.0,
                     locale='de-DE',
                 )
                 page = await context.new_page()
+                from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+                await _browser_wache(context)
                 await page.goto(url, wait_until='domcontentloaded', timeout=15000)
                 try:
                     await page.wait_for_load_state('networkidle', timeout=4000)

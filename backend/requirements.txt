@@ -2,7 +2,7 @@
 # bekannte Luecken in 8 Paketen. Die hier festgezurrten Versionen sind die
 # Antwort darauf; wer eine davon zurueckdreht, holt sich die Luecke zurueck.
 aiofiles==23.2.1
-aiohttp==3.14.3
+aiohttp==3.14.5
 asyncpg==0.29.0
 beautifulsoup4==4.12.2
 lxml>=5.1.0
@@ -32,7 +32,7 @@ psutil==5.9.6
 # angehoben wird.
 pydantic>=2.5.0,<2.14
 pydantic-settings>=2.5.2
-PyJWT==2.13.0
+PyJWT==2.15.1
 python-dotenv>=1.2.2
 python-multipart>=0.0.9
 redis==5.0.1

@@ -90,6 +90,8 @@ class ScreenshotService:
                 raise RuntimeError("Browser not initialized. Use async context manager.")
             
             page = await self.browser.new_page()
+            from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+            await _browser_wache(page)
             
             # Setze viewport für konsistente Screenshots
             await page.set_viewport_size({"width": 1920, "height": 1080})

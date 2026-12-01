@@ -305,20 +305,10 @@ class DeepCookieScanner:
         Deckt Namen und IP-Literale ab. DNS-Rebinding faengt das nicht; die
         erste Navigation geht deshalb zusaetzlich durch validate_url().
         """
-        h = (host or "").lower().rstrip(".")
-        if not h:
-            return False
-        # Nur der Pruefstand (SSRF_PRUEFSTAND_LOOPBACK=1) darf Loopback scannen.
-        if _pruefstand_erlaubt_loopback() and (h == "localhost" or h in ("127.0.0.1", "[::1]", "::1")):
-            return False
-        if h in ("localhost", "metadata", "metadata.google", "metadata.google.internal") \
-                or h.endswith((".localhost", ".internal", ".local")):
-            return True
-        try:
-            a = ipaddress.ip_address(h.strip("[]"))
-        except ValueError:
-            return False
-        return not a.is_global
+        # Eine Regel fuer alle Browser (compliance_engine/browser_wache.py); seit
+        # 01.12.2026 zaehlen auch Namen ohne Punkt (Docker-Dienste) als intern.
+        from compliance_engine.browser_wache import host_ist_intern as _intern
+        return _intern(host)
 
     async def _route_wache(self, route):
         try:

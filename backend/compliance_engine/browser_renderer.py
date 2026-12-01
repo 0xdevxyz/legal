@@ -101,6 +101,8 @@ class BrowserRenderer:
                 logger.info(f"🌐 Rendering page: {url}")
 
                 page = await self.browser.new_page()
+                from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+                await _browser_wache(page)
 
                 await page.set_extra_http_headers({
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Complyo-Scanner/2.0'

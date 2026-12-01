@@ -228,6 +228,8 @@ class HeadlessCookieScanner:
             )
             
             page = await context.new_page()
+            from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+            await _browser_wache(context)
             
             # Track network requests
             async def handle_request(request):

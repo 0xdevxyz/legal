@@ -2699,6 +2699,8 @@ async def site_screenshot(url: str, current_user: dict = Depends(get_current_use
                 )
                 try:
                     seite = await browser.new_page(viewport={"width": 1280, "height": 800})
+                    from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+                    await _browser_wache(seite)
                     await seite.goto(url, timeout=20000, wait_until="domcontentloaded")
                     await seite.wait_for_timeout(1500)
                     await seite.screenshot(path=pfad, full_page=False)

@@ -175,6 +175,8 @@ async def kontrast_fixes_fuer_url(url: str, timeout: int = 45000) -> Optional[Di
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         page = await browser.new_page()
+        from compliance_engine.browser_wache import schuetze as _browser_wache  # SSRF im Browser (Nachtschicht 12/2026)
+        await _browser_wache(page)
         try:
             await page.goto(url, timeout=timeout, wait_until="domcontentloaded")
             try:
