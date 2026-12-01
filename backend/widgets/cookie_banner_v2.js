@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '2.3.0';
+    const VERSION = '2.4.0';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -599,6 +599,25 @@
                 return letzte || farbe;
             } catch (e) {
                 return farbe;
+            }
+        }
+
+        /**
+         * Rand fuer einen Knopf in Markenfarbe, der sich kaum vom Bannergrund abhebt.
+         *
+         * Die Knopffarbe bleibt die Marke (Gelb bleibt Gelb, Entscheidung E1 vom
+         * 30.11.2026); bis dahin dunkelte das Backend sie fuer weisse Schrift ab,
+         * aus #fdeb1e wurde Olive. Liegt der Flaechenkontrast unter 3:1 (WCAG
+         * 1.4.11), bekommt der Knopf einen Rand in der minimal nachgedunkelten
+         * Markenfarbe, sonst keinen. Rueckgabe: Farbe oder 'transparent'.
+         */
+        static knopfRand(farbe, hintergrund) {
+            try {
+                const k = this.kontrast(farbe, hintergrund);
+                if (k === null || k >= 3) return 'transparent';
+                return this.lesbareMarkenschrift(farbe, hintergrund, 3);
+            } catch (e) {
+                return 'transparent';
             }
         }
 
@@ -1814,6 +1833,8 @@
             // gerechnet, nicht geraten.
             const linkColor = this.constructor.lesbareMarkenschrift(primaryColor, bgColor);
             const leiseColor = this.constructor.gedaempfteSchrift(textColor, bgColor);
+            const primaryRand = this.constructor.knopfRand(primaryColor, bgColor);
+            const accentRand = this.constructor.knopfRand(accentColor, bgColor);
 
             return `
                 /* Complyo Cookie Banner Styles v${VERSION} - Modern Edition */
@@ -2056,13 +2077,13 @@
                 .complyo-btn-primary {
                     background: ${primaryColor};
                     color: ${primaryTextColor};
-                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    box-shadow: inset 0 0 0 1.5px ${primaryRand}, 0 2px 8px rgba(0, 0, 0, 0.08);
                 }
                 
                 .complyo-btn-primary:hover {
                     background: ${accentColor};
                     color: ${accentTextColor};
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+                    box-shadow: inset 0 0 0 1.5px ${accentRand}, 0 4px 12px rgba(0, 0, 0, 0.12);
                     transform: translateY(-1px);
                 }
                 

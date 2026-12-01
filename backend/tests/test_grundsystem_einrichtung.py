@@ -333,13 +333,16 @@ class TestMarkenfarben:
         assert farbvorschlag(None)["quelle"] == "standard"
 
     def test_vorschlag_weist_anpassung_aus(self):
+        # Seit E1 (30.11.2026) bleibt die Markenfarbe; ein zu heller Knopf bekommt
+        # im Widget einen Rand und steht unter `hinweise`, nicht unter `angepasst`.
         v = farbvorschlag({"scraped": True, "primary_color": "#ffeb3b", "accent_color": "#0f766e",
                            "text_color": "#333333", "bg_color": "#ffffff"})
         assert v["quelle"] == "website"
         assert v["farben"]["accent_color"] == "#0f766e"
-        assert kontrast(v["farben"]["primary_color"], "#ffffff") >= 4.5
-        assert [a["feld"] for a in v["angepasst"]] == ["primary_color"]
-        assert v["angepasst"][0]["von"] == "#ffeb3b"
+        assert v["farben"]["primary_color"] == "#ffeb3b"
+        assert v["angepasst"] == []
+        assert [h["feld"] for h in v["hinweise"]] == ["primary_color"]
+        assert kontrast(v["hinweise"][0]["rand"], "#ffffff") >= 3.0
 
     def test_ungueltige_werte_fallen_auf_standard(self):
         v = farbvorschlag({"scraped": True, "primary_color": "rot", "accent_color": None})

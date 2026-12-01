@@ -308,7 +308,20 @@ async def save_website(data: WebsiteCreate, user=Depends(get_current_user)):
                                 _crawl_url = validate_url(_crawl_url)
                             except SSRFError:
                                 _crawl_url = None
+                            # Derselbe Weg wie Scan und Designer: erst die gerenderte
+                            # Seite (was Besucher sehen), Marke ungedunkelt; nur wenn
+                            # der Browser nichts liefert, der Quelltext-Extraktor.
+                            _gerendert_farben = None
                             if _crawl_url:
+                                from compliance_engine.markenfarben_gerendert import markenfarben_vorschlag
+                                _gerendert_farben = await markenfarben_vorschlag(_crawl_url, timeout_s=15.0)
+                            if _gerendert_farben:
+                                scraped_primary = _gerendert_farben['primary_color']
+                                scraped_accent = _gerendert_farben['accent_color']
+                                scraped_text = _gerendert_farben['text_color']
+                                scraped_bg = _gerendert_farben['bg_color']
+                                logger.info(f"✅ Farben gerendert für {data.url}: {scraped_primary} / {scraped_accent}")
+                            elif _crawl_url:
                                 import aiohttp as _aiohttp
                                 _timeout = _aiohttp.ClientTimeout(total=10)
                                 async with sichere_session(timeout=_timeout) as _session:

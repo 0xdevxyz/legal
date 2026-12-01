@@ -36,6 +36,17 @@ PLATTFORM_STANDARDFARBEN = frozenset({
     '#32373c',
     # Elementor-Kit-Standard (primary, secondary, text, accent)
     '#6ec1e4', '#54595f', '#7a7a7a', '#61ce70',
+    # Knoepfe fremder Plattformen (Social-Media, Messenger, Kartendienste): sie
+    # stehen auf vielen Seiten neben der Marke und sind nie deren Farbe
+    # (panoart360.de: WhatsApp-Gruen #25d366 als Akzent, 22.10.2026).
+    '#25d366', '#128c7e', '#075e54',            # WhatsApp
+    '#1877f2', '#3b5998', '#4267b2',            # Facebook
+    '#e4405f', '#c13584', '#833ab4', '#405de6',  # Instagram
+    '#1da1f2', '#0a66c2', '#0077b5',            # X/Twitter, LinkedIn
+    '#e60023', '#bd081c', '#0088cc', '#4285f4',  # Pinterest, Telegram, Google
+    # Bootstrap 4/5 Grundfarben (primary, success, info, danger, secondary)
+    '#007bff', '#0d6efd', '#28a745', '#198754', '#17a2b8', '#0dcaf0',
+    '#dc3545', '#6c757d',
 })
 
 # Style-Blöcke, die WordPress selbst ausgibt und die keine Kundenfarben tragen.

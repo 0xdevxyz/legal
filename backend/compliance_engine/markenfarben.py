@@ -18,6 +18,8 @@ import colorsys
 from typing import Any, Dict, List, Optional
 
 MINDESTKONTRAST = 4.5
+# WCAG 1.4.11: Flaeche eines Bedienelements gegen seine Umgebung.
+FLAECHENKONTRAST = 3.0
 STANDARD = {
     "primary_color": "#7c3aed",
     "accent_color": "#8b5cf6",
@@ -86,10 +88,11 @@ def farbvorschlag(brand_colors: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     Rueckgabe:
       farben:    primary_color, accent_color, text_color, bg_color
       quelle:    "website" wenn die Seite eigene Farben hatte, sonst "standard"
-      angepasst: Liste von {feld, von, zu, grund} fuer jede Abdunklung
+      angepasst: Liste von {feld, von, zu, grund} fuer jede Aenderung (nur noch die Textfarbe)
+      hinweise:  Liste von {feld, farbe, rand, grund}: Knopf unter 3:1 zum Bannergrund
     """
     if not brand_colors or not brand_colors.get("scraped"):
-        return {"farben": dict(STANDARD), "quelle": "standard", "angepasst": []}
+        return {"farben": dict(STANDARD), "quelle": "standard", "angepasst": [], "hinweise": []}
 
     farben = {}
     angepasst: List[Dict[str, str]] = []
@@ -101,18 +104,26 @@ def farbvorschlag(brand_colors: Optional[Dict[str, Any]]) -> Dict[str, Any]:
             wert = STANDARD[feld]
         farben[feld] = wert
 
-    # Knoepfe: weisse Schrift auf Primaer- und Akzentfarbe.
+    # Haupt- und Akzentfarbe bleiben, wie die Website sie zeigt (Entscheidung E1,
+    # Daniel 30.11.2026). Bis dahin wurden sie fuer weisse Schrift auf 4,5:1
+    # abgedunkelt; das Widget waehlt die Knopfschrift aber selbst (lesbareSchrift,
+    # schwarz oder weiss je nach Flaeche), die Regel war doppelt und machte aus Gelb
+    # #fdeb1e Olive #7e7401 (7 von 10 Seiten, gemessen 22.10.2026).
+    # Einzige verbleibende Pruefung: Flaechenkontrast des Knopfes gegen den
+    # Bannergrund (WCAG 1.4.11, 3:1). Darunter bleibt die Farbe ebenfalls; das
+    # Widget zieht dann einen Rand in der minimal nachgedunkelten Markenfarbe
+    # (cookie_banner_v2.js, knopfRand). Ausgewiesen wird es unter `hinweise`,
+    # nicht unter `angepasst`, denn die Farbe aendert sich nicht.
+    hinweise: List[Dict[str, str]] = []
     for feld in ("primary_color", "accent_color"):
-        vorher = farben[feld]
-        nachher = abdunkeln_bis_lesbar(vorher, "#ffffff")
-        if nachher != vorher:
-            farben[feld] = nachher
-            angepasst.append({
+        k = kontrast(farben[feld], farben["bg_color"])
+        if k < FLAECHENKONTRAST:
+            hinweise.append({
                 "feld": feld,
-                "von": vorher,
-                "zu": nachher,
-                "grund": f"Kontrast zu weisser Schrift war {kontrast(vorher, '#ffffff'):.2f}:1, "
-                         f"Mindestwert {MINDESTKONTRAST}:1",
+                "farbe": farben[feld],
+                "rand": abdunkeln_bis_lesbar(farben[feld], farben["bg_color"], FLAECHENKONTRAST),
+                "grund": f"Flaechenkontrast zum Bannergrund {k:.2f}:1 unter {FLAECHENKONTRAST}:1, "
+                         f"Knopf bekommt einen Rand",
             })
 
     # Fliesstext auf Bannerhintergrund.
@@ -125,7 +136,7 @@ def farbvorschlag(brand_colors: Optional[Dict[str, Any]]) -> Dict[str, Any]:
                 "grund": f"Kontrast zum Bannerhintergrund war {kontrast(vorher, farben['bg_color']):.2f}:1",
             })
 
-    return {"farben": farben, "quelle": "website", "angepasst": angepasst}
+    return {"farben": farben, "quelle": "website", "angepasst": angepasst, "hinweise": hinweise}
 
 
 # ---------------------------------------------------------------------------
