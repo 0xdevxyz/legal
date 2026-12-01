@@ -83,6 +83,7 @@
         // Selbstabschaltung: der Server erlaubt, den Banner wegzulassen, wenn die
         // Seite beim Laden keinen Anlass zeigt (siehe pruefeAnlass)
         bannerAutoAusErlaubt: false,
+        nurEssenzielleDienste: false,
         
         // Services
         services: [],
@@ -842,6 +843,8 @@
             // Nur ein ausdrückliches true schaltet ab. Fehlt das Feld (älterer Server,
             // Standardkonfiguration), bleibt der Banner wie bisher.
             this.config.bannerAutoAusErlaubt = serverConfig.banner_auto_aus_erlaubt === true;
+            // Dienste-Liste nur aus essenziellen Katalogdiensten (Server prueft am Katalog).
+            this.config.nurEssenzielleDienste = serverConfig.nur_essenzielle_dienste === true;
             this.config.age_verification_enabled = serverConfig.age_verification_enabled || false;
             this.config.age_verification_min_age = serverConfig.age_verification_min_age || 16;
             this.config.geo_restriction_enabled = serverConfig.geo_restriction_enabled || false;
@@ -1086,7 +1089,10 @@
             // (Scan abgeschlossen, Kunde hat den Banner nicht erzwungen). Wer schon
             // eingewilligt hat, bleibt auf dem normalen Weg, und die Altersprüfung
             // ist keine Frage der Einwilligung und wird nie weggelassen.
-            if (!hasTrackingServices && this.config.bannerAutoAusErlaubt === true &&
+            // Nur essenzielle Dienste (z. B. CSRF-Schutz) brauchen keine Einwilligung:
+            // dann gilt dieselbe Pruefung wie bei leerer Liste.
+            if ((!hasTrackingServices || this.config.nurEssenzielleDienste === true) &&
+                this.config.bannerAutoAusErlaubt === true &&
                 !this.config.age_verification_enabled && !this.consent) {
                 const befund = await this.pruefeAnlass();
                 this.bannerAnlass = befund;

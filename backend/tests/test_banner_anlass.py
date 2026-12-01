@@ -113,8 +113,9 @@ class TestRegel:
 # Anbindung an die Route
 # ---------------------------------------------------------------------------
 class FakePool:
-    def __init__(self, erzwingen=False, eigene=0, fehler=None):
+    def __init__(self, erzwingen=False, eigene=0, fehler=None, essenziell=0):
         self.erzwingen, self.eigene, self.fehler = erzwingen, eigene, fehler
+        self.essenziell = essenziell
         self.abfragen = []
         self.writes = []
 
@@ -122,7 +123,11 @@ class FakePool:
         self.abfragen.append(" ".join(sql.split()))
         if self.fehler:
             raise self.fehler
-        return self.erzwingen if "banner_erzwingen" in sql else self.eigene
+        if "banner_erzwingen" in sql:
+            return self.erzwingen
+        if "cookie_services" in sql:
+            return self.essenziell
+        return self.eigene
 
     async def execute(self, sql, *args):
         if self.fehler:
@@ -160,11 +165,38 @@ class TestFelderBerechnung:
     def test_zweite_abfrage_nur_wenn_alles_andere_passt(self):
         """Die Konfiguration läuft bei jedem Seitenaufruf eines Besuchers."""
         pool = FakePool()
-        _felder(pool, services=["google_analytics_ga4"])
+        _felder(pool, services=["google_analytics_ga4"], is_active=False)
         assert len(pool.abfragen) == 1, pool.abfragen
+        # Dienste da: der Katalog entscheidet, ob sie nur essenziell sind; GA4 nicht,
+        # dann keine dritte Abfrage.
+        pool = FakePool(essenziell=0)
+        cfg = _felder(pool, services=["google_analytics_ga4"])
+        assert len(pool.abfragen) == 2, pool.abfragen
+        assert "cookie_services" in pool.abfragen[1]
+        assert cfg["banner_auto_aus_erlaubt"] is False
         pool = FakePool()
         _felder(pool)
         assert len(pool.abfragen) == 2, pool.abfragen
+
+    def test_nur_essenzielle_dienste_halten_den_banner_nicht(self):
+        """complyo.de fuehrt csrf_protection und bleibt ohne Banner (Daniel, 30.11.2026)."""
+        cfg = _felder(FakePool(essenziell=1), services=["csrf_protection"])
+        assert cfg["banner_auto_aus_erlaubt"] is True
+        assert cfg["nur_essenzielle_dienste"] is True
+
+    def test_ein_nicht_essenzieller_dienst_haelt_den_banner(self):
+        cfg = _felder(FakePool(essenziell=1), services=["csrf_protection", "google_fonts"])
+        assert cfg["banner_auto_aus_erlaubt"] is False
+        assert cfg["nur_essenzielle_dienste"] is False
+
+    def test_katalogfehler_heisst_banner(self):
+        class Kaputt(FakePool):
+            async def fetchval(self, sql, *args):
+                if "cookie_services" in sql:
+                    raise RuntimeError("katalog weg")
+                return await super().fetchval(sql, *args)
+        cfg = _felder(Kaputt(), services=["csrf_protection"])
+        assert cfg["banner_auto_aus_erlaubt"] is False
 
     def test_ohne_site_id_banner(self):
         import cookie_compliance_routes as r
@@ -271,6 +303,13 @@ class TestWidget:
 
     def test_vorbelegung_im_widget_ist_aus(self):
         assert "bannerAutoAusErlaubt: false" in self._code()
+
+    def test_nur_essenzielle_dienste_nur_bei_ausdruecklichem_true(self):
+        code = self._code()
+        assert "serverConfig.nur_essenzielle_dienste === true" in code
+        assert "nurEssenzielleDienste: false" in code
+        start = code.index("this.config.bannerAutoAusErlaubt === true &&")
+        assert "this.config.nurEssenzielleDienste === true" in code[start - 200:start]
 
     def test_abschaltung_hat_alle_vorbedingungen(self):
         code = self._code()

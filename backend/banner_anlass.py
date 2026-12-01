@@ -26,17 +26,26 @@ spedition-mahn.de und loqal.io sind aktiv, nie gescannt und haben ebenfalls
 from typing import Any, Mapping
 
 
-def banner_auto_aus_erlaubt(config: Mapping[str, Any], eigene_dienste: int = 0) -> bool:
+def banner_auto_aus_erlaubt(config: Mapping[str, Any], eigene_dienste: int = 0,
+                            nur_essenzielle: bool = False) -> bool:
     """True, wenn die Konfiguration die Selbstabschaltung zulaesst.
 
     Im Zweifel False: fehlt ein Feld, gilt es als "nicht erfuellt", und der
     Banner bleibt, wie er heute ist.
+
+    `nur_essenzielle`: die Dienste-Liste ist nicht leer, aber jeder Eintrag ist
+    laut Katalog essenziell (Kategorie necessary, z. B. csrf_protection). Fuer
+    unbedingt erforderliche Speicherung braucht es keine Einwilligung
+    (§ 25 Abs. 2 Nr. 2 TDDDG); die zweite Schranke im Browser bleibt. Den Wert
+    ermittelt der Aufrufer am Katalog, nie aus dem Namen.
+    Entscheidung Daniel 30.11.2026: complyo.de fuehrt csrf_protection und
+    bleibt ohne Banner.
     """
     if config.get("is_active") is not True:
         return False
     if not config.get("scan_completed"):
         return False
-    if config.get("services"):
+    if config.get("services") and not nur_essenzielle:
         return False
     if config.get("banner_erzwingen"):
         return False

@@ -52,6 +52,7 @@ async def _banner_auto_aus_felder(pool, config: dict) -> None:
     """
     config["banner_erzwingen"] = False
     config["banner_auto_aus_erlaubt"] = False
+    config["nur_essenzielle_dienste"] = False
     site_id = config.get("site_id")
     if not site_id:
         return
@@ -59,10 +60,26 @@ async def _banner_auto_aus_felder(pool, config: dict) -> None:
         config["banner_erzwingen"] = bool(await pool.fetchval(
             "SELECT banner_erzwingen FROM cookie_banner_configs WHERE site_id = $1",
             site_id))
-        # Die Konfiguration laeuft bei jedem Seitenaufruf eines Besuchers. Die
-        # zweite Abfrage nur, wenn alles andere die Abschaltung schon zulaesst.
-        if not banner_auto_aus_erlaubt(config, 0):
+        dienste = config.get("services") or []
+        if isinstance(dienste, str):
+            dienste = json.loads(dienste)
+        dienste = sorted({str(d) for d in dienste})
+        # Die Konfiguration laeuft bei jedem Seitenaufruf eines Besuchers. Weitere
+        # Abfragen nur, wenn alles andere die Abschaltung schon zulaesst.
+        if not banner_auto_aus_erlaubt(config, 0, nur_essenzielle=bool(dienste)):
             return
+        nur_essenzielle = False
+        if dienste:
+            # Nur essenzielle Katalogdienste (z. B. csrf_protection auf complyo.de)
+            # halten den Banner nicht; die Kategorie kommt aus dem Katalog.
+            essenziell = int(await pool.fetchval(
+                "SELECT COUNT(DISTINCT service_key) FROM cookie_services "
+                "WHERE service_key = ANY($1::text[]) AND category = 'necessary' "
+                "AND is_active IS TRUE",
+                dienste) or 0)
+            if essenziell != len(dienste):
+                return
+            nur_essenzielle = True
         eigene = int(await pool.fetchval(
             "SELECT COUNT(*) FROM cookie_custom_services WHERE site_id = $1",
             site_id) or 0)
@@ -72,7 +89,8 @@ async def _banner_auto_aus_felder(pool, config: dict) -> None:
             "[Banner] Selbstabschaltung fuer %s nicht bewertbar, Banner bleibt: %s",
             site_id, e)
         return
-    config["banner_auto_aus_erlaubt"] = banner_auto_aus_erlaubt(config, eigene)
+    config["nur_essenzielle_dienste"] = nur_essenzielle
+    config["banner_auto_aus_erlaubt"] = banner_auto_aus_erlaubt(config, eigene, nur_essenzielle=nur_essenzielle)
 
 
 async def _speichere_banner_erzwingen(pool, site_id: str, wert) -> None:
