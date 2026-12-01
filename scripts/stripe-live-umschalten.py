@@ -488,6 +488,22 @@ def pruefen(env_pfad: str) -> int:
         if not env.get(variable, "").startswith("whsec_"):
             befunde.append(f"{variable} fehlt in der .env oder ist kein whsec_-Secret.")
 
+    # Stripe Tax (Entscheidung 30.11.2026): der Checkout setzt automatic_tax.
+    # Ohne aktive Einstellungen und ohne Registrierung fuer DE rechnet Stripe
+    # 0 % und der Kauf laeuft trotzdem durch: die Rechnung zeigt dann den
+    # Nettobetrag ohne Umsatzsteuer, und niemand merkt es bis zur Voranmeldung.
+    try:
+        steuer = _anfrage(key, "GET", "/tax/settings")
+        if steuer.get("status") != "active":
+            befunde.append(f"Stripe Tax ist nicht aktiv (Status {steuer.get('status')}).")
+        registrierungen = [r for r in _alle(key, "/tax/registrations")
+                           if r.get("status") == "active"]
+        if not any(r.get("country") == "DE" for r in registrierungen):
+            befunde.append("Stripe Tax hat keine aktive Registrierung fuer DE: "
+                           "jeder Checkout rechnet 0 % Umsatzsteuer.")
+    except StripeFehler as e:
+        befunde.append(f"Stripe-Tax-Einstellungen nicht lesbar: {e}")
+
     # Der Container muss dieselben Werte sehen wie die .env. Am 10.09.2026 stand
     # STRIPE_PRICE_PRO_EARLY_MONTHLY in der .env, aber nicht in der
     # environment-Liste der compose-Datei, und erreichte den Container nie.
@@ -504,7 +520,7 @@ def pruefen(env_pfad: str) -> int:
         for b in befunde:
             print(f"  - {b}")
         return 1
-    print("Alles stimmig: Live-Modus, alle Preise vorhanden und korrekt, Webhooks registriert, compose reicht alles durch.")
+    print("Alles stimmig: Live-Modus, alle Preise vorhanden und korrekt, Webhooks registriert, Stripe Tax mit DE-Registrierung, compose reicht alles durch.")
     return 0
 
 

@@ -16,6 +16,7 @@ from email.mime.text import MIMEText
 from database_service import db_service
 from dependencies import get_current_user
 from adressen import dashboard_url
+from stripe_steuer import STEUER_IM_CHECKOUT
 
 router = APIRouter(prefix="/api/addons", tags=["Add-Ons"])
 security = HTTPBearer()
@@ -394,6 +395,8 @@ async def subscribe_to_addon(
             cancel_url=f"{FRONTEND_URL}/dashboard/addons?canceled=true",
             allow_promotion_codes=True,
             billing_address_collection='required',
+            # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
+            **STEUER_IM_CHECKOUT,
             locale='de'
         )
         
@@ -469,6 +472,8 @@ async def purchase_onetime_addon(
             cancel_url=f"{FRONTEND_URL}/dashboard/addons?canceled=true",
             allow_promotion_codes=True,
             billing_address_collection='required',
+            # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
+            **STEUER_IM_CHECKOUT,
             locale='de'
         )
         

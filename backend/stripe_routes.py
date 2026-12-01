@@ -30,6 +30,7 @@ import uuid
 
 from database_service import DatabaseService
 from herkunft import kauf_festhalten
+from stripe_steuer import STEUER_IM_CHECKOUT
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +467,8 @@ async def create_checkout_session(
             # einen Aktionscode eintippen.
             **({'discounts': rabatte} if rabatte else {'allow_promotion_codes': True}),
             billing_address_collection='required',
+            # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
+            **STEUER_IM_CHECKOUT,
             locale='de',
             api_key=_stripe_key
         )
