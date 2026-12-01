@@ -1,27 +1,22 @@
 /**
- * Das Early-Access-Angebot und der Agentur-Tarif, an einer Stelle.
+ * Die Tarife der Startseite und der Preistabelle, an einer Stelle.
  *
- * Bis zum 28.09.2026 standen die drei Early-Access-Werte nur in
- * EarlyAccessKampagne.tsx. Seit die Preistabelle (PricingSection) und die
- * Kampagnenseite dieselben Zahlen lesen, gibt es sie nur hier. Zwei Kopien
- * waeren die naechste "49 gezeigt, 89 gebucht"-Falle.
+ * Preisrunde 01.12.2026 (Daniel, Variante A): Einstieg 29 € (eine Säule),
+ * Pro 59 € statt 89 €, Agentur 299 € statt 599 €. Early Access entfällt: der
+ * Gutschein (40 € auf zwölf Monate) bleibt im Stripe-Konto, das Backend
+ * vergibt ihn aber nicht mehr (EARLY_ACCESS_PLAETZE=0).
  *
- * Die Grenze von 100 Plaetzen prueft das Backend selbst
- * (EARLY_ACCESS_PLAETZE in stripe_routes._hat_early_access_platz); hier ist
- * sie Anzeige. Der Nachlass laeuft als Stripe-Gutschein ueber zwoelf Monate
- * auf den regulaeren Preis, siehe Memory complyo-tarifmodell.
+ * Preistabelle, Startseite, Agentur-Abschnitt, Ergebnisseite und Rechner
+ * lesen diese Werte. Zwei Kopien wären die nächste "49 gezeigt, 89
+ * gebucht"-Falle. Gebucht wird über GET /api/stripe/plans und die
+ * Stripe-Preise in der .env; tests/test_angebot_preise.py hält beide Seiten
+ * zusammen.
  */
-export const PLAETZE = 100;
-export const PREIS_EARLY = '49 €';
-export const PREIS_REGULAER = '89 €';
+export const PREIS_START = '29 €';
+export const PREIS_PRO = '59 €';
+export const PREIS_PRO_JAHR = '590 €';
 
-/**
- * Agentur-Tarif. Seit dem 19.10.2026 steht er auch auf der Early-Access-
- * Startseite (AgenturAbschnitt), weil Agenturen buchen koennen sollen,
- * waehrend Inhaber auf der Warteliste stehen. Preistabelle und Abschnitt
- * lesen dieselben Werte; Stripe fuehrt den Preis unter agency_monthly /
- * agency_yearly, die Registrierung holt ihn aus GET /api/stripe/plans.
- */
-export const AGENTUR_PREIS_MONAT = '599 €';
-export const AGENTUR_PREIS_JAHR = '5.990 €';
+/** Agentur-Tarif: 25 Kundenwebsites mit vollem Pro-Umfang. */
+export const AGENTUR_PREIS_MONAT = '299 €';
+export const AGENTUR_PREIS_JAHR = '2.990 €';
 export const AGENTUR_PROJEKTE = 25;

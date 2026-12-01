@@ -80,7 +80,8 @@ def test_25_projekte_kosten_ueberall_gleich():
     25 zusaetzliche Agentur-Projekte gibt es auf zwei Wegen: als "Agency Plan 2"
     auf der Agentur-Seite und als "Extra Sites Paket" im Add-on-Katalog. Bis zum
     14.09.2026 kosteten sie 599 bzw. 200 EUR; wer die Add-on-Seite fand, zahlte
-    ein Drittel fuer dieselbe Leistung. Entschieden wurde 599 fuer beide.
+    ein Drittel fuer dieselbe Leistung. Entschieden wurde 599 fuer beide,
+    seit dem 01.12.2026 299 fuer beide (Preisrunde Variante A).
     """
     block = _eintrag(_quelle("addon_payment_routes.py"), "agency_sites_extra")
     m = re.search(r'"price_monthly": (\d+)', block)
@@ -101,7 +102,7 @@ def test_25_projekte_kosten_ueberall_gleich():
 
     skript = open(os.path.join(os.path.dirname(BACKEND), "scripts",
                                "stripe-live-umschalten.py"), encoding="utf-8").read()
-    for lookup in ("complyo_agency_sites_extra", "complyo_agency2_monthly"):
+    for lookup in ("complyo_agency_sites_extra_299", "complyo_agency2_monthly_299"):
         fenster = skript[skript.index('"%s"' % lookup):][:200]
         m = re.search(r"(\d{4,7}),\s*\"month\"", fenster)
         assert m, "Kein Betrag fuer %s im Katalog" % lookup

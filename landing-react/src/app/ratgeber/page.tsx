@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 export const metadata: Metadata = {
   title: 'Ratgeber: Website-Compliance verständlich erklärt | Complyo',
   description:
-    'Ratgeber zu DSGVO, Cookie-Banner und Barrierefreiheit: praxisnahe Anleitungen und Checklisten für rechtssichere Websites.',
+    'Ratgeber zu DSGVO, Cookie-Banner und Barrierefreiheit: praxisnahe Anleitungen und Checklisten für Ihre Website.',
   alternates: { canonical: '/ratgeber/' },
 };
 

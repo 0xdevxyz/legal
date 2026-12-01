@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
     // Tool-Landingpages
     { url: `${baseUrl}/dsgvo-website-check/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${baseUrl}/cookie-checker/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${baseUrl}/bfsg-check/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
     { url: `${baseUrl}/barrierefreiheit-website-testen/`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.9 },
 

@@ -657,10 +657,8 @@ export default function WebsiteScanner() {
               })}
             </div>
 
-            {/* Vom Befund zur Entscheidung (seit 10.11.2026): Gesetzesbezug je
-                Bereich, Rechner mit den Zahlen des Besuchers, vier Wege im
-                Vergleich, Preis mit Risikoumkehr. Vorher stand hier nur ein
-                dunkler CTA-Kasten. Siehe entscheidung/Entscheidung.tsx. */}
+            {/* Vom Befund zur Entscheidung: Rechner, Wegevergleich, Preis und
+                Risikoumkehr. Siehe entscheidung/Entscheidung.tsx. */}
             <Entscheidung scanResult={scanResult} />
 
             <div className="text-center">

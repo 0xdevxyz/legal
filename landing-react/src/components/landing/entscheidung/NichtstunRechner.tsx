@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Calculator } from 'lucide-react';
-import { PREIS_EARLY, PREIS_REGULAER } from '@/components/kampagne/angebot';
+import { PREIS_PRO } from '@/components/kampagne/angebot';
 
 /**
  * Was kostet es, nichts zu tun. Gerechnet mit den Zahlen des Besuchers.
@@ -17,8 +17,7 @@ import { PREIS_EARLY, PREIS_REGULAER } from '@/components/kampagne/angebot';
  * der immer dasselbe Ergebnis liefert, ist kein Rechner, sondern ein Werbe-
  * banner, und der Besucher merkt das an der ersten Eingabe.
  */
-const PRO_MONAT_REGULAER = parseInt(PREIS_REGULAER, 10);
-const PRO_MONAT_EARLY = parseInt(PREIS_EARLY, 10);
+const PRO_MONAT_REGULAER = parseInt(PREIS_PRO, 10);
 
 const euro = (n: number) =>
   n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -30,7 +29,6 @@ export default function NichtstunRechner() {
 
   const eigenaufwandJahr = Math.max(0, stundensatz) * Math.max(0, stundenMonat) * 12 * Math.max(1, websites);
   const complyoJahr = PRO_MONAT_REGULAER * 12 * Math.max(1, websites);
-  const complyoEarlyJahr = PRO_MONAT_EARLY * 12 * Math.max(1, websites);
   const differenz = eigenaufwandJahr - complyoJahr;
 
   const feld = (
@@ -96,7 +94,7 @@ export default function NichtstunRechner() {
                 <dt className="text-sm text-gray-700">
                   Complyo Pro im Jahr
                   <span className="block text-xs text-gray-500">
-                    {PREIS_REGULAER} × 12 Monate{websites > 1 ? ` × ${websites} Websites` : ''}, monatlich kündbar
+                    {PREIS_PRO} × 12 Monate{websites > 1 ? ` × ${websites} Websites` : ''}, monatlich kündbar
                   </span>
                 </dt>
                 <dd className="text-2xl font-extrabold text-gray-900 whitespace-nowrap">{euro(complyoJahr)}</dd>
@@ -114,7 +112,6 @@ export default function NichtstunRechner() {
                 <>
                   Mit Ihren Zahlen kostet das Selbermachen {euro(differenz)} mehr im Jahr als Complyo Pro,
                   und die Befunde oben wären bis dahin behoben und dokumentiert.
-                  Mit Early-Access-Platz sind es {euro(complyoEarlyJahr)} statt {euro(complyoJahr)} im ersten Jahr.
                 </>
               )}
               {differenz === 0 && (

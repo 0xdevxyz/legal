@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ArrowLeftRight, Check, Minus, X } from 'lucide-react';
-import { PREIS_REGULAER } from '@/components/kampagne/angebot';
+import { PREIS_START } from '@/components/kampagne/angebot';
 
 /**
  * Vier Wege, die Befunde loszuwerden. Als Kategorien, nicht als Namen.
@@ -67,7 +67,7 @@ const ZEILEN: Zeile[] = [
     selbst: { wert: 'teils', text: 'Ihre Zeit, siehe Rechner oben.' },
     anwaltAgentur: { wert: 'teils', text: 'Nach Stundensatz, je Durchgang.' },
     overlay: { wert: 'teils', text: 'Lizenz im Monat, Befund bleibt.' },
-    complyo: { wert: 'ja', text: `Scan kostenlos. Beheben ab ${PREIS_REGULAER} im Monat, monatlich kündbar.` },
+    complyo: { wert: 'ja', text: `Scan kostenlos. Beheben ab ${PREIS_START} im Monat, monatlich kündbar.` },
   },
 ];
 

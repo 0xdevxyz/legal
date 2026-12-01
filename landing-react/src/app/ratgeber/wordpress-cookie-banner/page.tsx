@@ -100,6 +100,7 @@ export default function Page() {
       }}
       related={[
         { href: '/ratgeber/cookie-banner-pflicht/', label: 'Cookie-Banner-Pflicht: Was wirklich gilt' },
+        { href: '/cookie-checker/', label: 'Cookie Checker: Website auf Cookies prüfen' },
         { href: '/dsgvo-website-check/', label: 'DSGVO-Website-Check' },
       ]}
     />

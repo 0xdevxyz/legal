@@ -3,7 +3,7 @@
 import React from 'react';
 import { ShieldCheck, ArrowRight, Check } from 'lucide-react';
 import { useHerkunft, mitHerkunft } from '@/lib/herkunft';
-import { PLAETZE, PREIS_EARLY, PREIS_REGULAER, AGENTUR_PREIS_MONAT, AGENTUR_PROJEKTE } from '@/components/kampagne/angebot';
+import { PREIS_START, PREIS_PRO, AGENTUR_PREIS_MONAT, AGENTUR_PROJEKTE } from '@/components/kampagne/angebot';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.complyo.de';
 
@@ -73,11 +73,11 @@ export default function PreisUndRisikoumkehr({ befunde }: { befunde: number }) {
           <div className="bg-white text-gray-900 rounded-2xl p-6 border-2 border-akzent-400">
             <p className="text-sm text-gray-500 mb-1">Pro, eine Domain</p>
             <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-extrabold">{PREIS_REGULAER}</span>
+              <span className="text-4xl font-extrabold">{PREIS_PRO}</span>
               <span className="text-sm text-gray-500">/Monat</span>
             </div>
             <p className="text-xs text-gray-500 mt-1 mb-5">
-              Die ersten {PLAETZE} mit bestätigtem Early-Access-Platz zahlen {PREIS_EARLY} im ersten Jahr.
+              Alle vier Säulen. Nur ein Thema, etwa den Cookie-Banner? Start ab {PREIS_START} im Monat.
             </p>
             <a
               href={freiStarten}

@@ -301,7 +301,7 @@ datenschutz@complyo.de • https://complyo.de/datenschutz
             mail_layout.hinweis(
                 "Nächste Schritte",
                 "Für eine detaillierte Lösungsstrategie und automatische Umsetzung "
-                "empfehlen wir Ihnen unsere Tarife Single (29 €/Monat) oder Pro (89 €/Monat).",
+                "empfehlen wir Ihnen unsere Tarife Start (29 €/Monat) oder Pro (59 €/Monat).",
             ),
             mail_layout.aktion("", "Tarife ansehen",
                                mail_layout.escape(f"{self.frontend_url}/#pricing", quote=True)),
@@ -337,7 +337,7 @@ ANALYSE-ZUSAMMENFASSUNG:
 
 NÄCHSTE SCHRITTE:
 Für eine detaillierte Lösungsstrategie und automatische Umsetzung
-empfehlen wir Ihnen unsere Tarife Single (29 €/Monat) oder Pro (89 €/Monat).
+empfehlen wir Ihnen unsere Tarife Start (29 €/Monat) oder Pro (59 €/Monat).
 
 Tarife ansehen: {self.frontend_url}/#pricing
 

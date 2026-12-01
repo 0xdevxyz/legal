@@ -3,7 +3,7 @@ import React from 'react';
 import { Check, ArrowRight, Sparkles } from 'lucide-react';
 import { useHerkunft, mitHerkunft } from '@/lib/herkunft';
 import {
-  PLAETZE, PREIS_EARLY, AGENTUR_PREIS_MONAT, AGENTUR_PREIS_JAHR, AGENTUR_PROJEKTE,
+  PREIS_START, PREIS_PRO, PREIS_PRO_JAHR, AGENTUR_PREIS_MONAT, AGENTUR_PREIS_JAHR, AGENTUR_PROJEKTE,
 } from '@/components/kampagne/angebot';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.complyo.de';
@@ -38,48 +38,34 @@ const PLANS: Plan[] = [
     href: APP_URL + '/register?plan=free',
   },
   {
+    // Technisch der Tarif "single" (eine Saeule, 29 EUR je Saeule). Seit der
+    // Preisrunde vom 01.12.2026 heisst er "Start" und ist der Einstieg.
     id: 'single',
-    name: 'Einzelsäule',
-    price: '29 €',
-    period: '/Monat je Säule',
-    description: 'Nur das Thema, das gerade drückt.',
+    name: 'Start',
+    price: PREIS_START,
+    period: '/Monat',
+    description: 'Ein Thema, meist der Cookie-Banner.',
     features: [
       'Eine Säule vollständig freigeschaltet',
-      'Wahlweise Cookie und DSGVO, Barrierefreiheit, Rechtstexte oder Monitoring',
-      'Jederzeit weitere Säulen dazubuchen',
+      'Wahlweise Cookie-Banner, Barrierefreiheit, Rechtstexte oder Monitoring',
+      'Weitere Säulen je 29 € dazubuchen',
       'Monatlich kündbar',
     ],
-    cta: 'Säule wählen',
-    href: APP_URL + '/register?plan=single',
-  },
-  {
-    id: 'monitor',
-    name: 'Monitoring',
-    price: '39 €',
-    period: '/Monat',
-    note: 'oder 390 € im Jahr',
-    description: 'Wachdienst für bis zu 10 Websites.',
-    features: [
-      'Bis zu 10 Websites im täglichen Wachdienst',
-      'Alarm bei Score-Sturz oder neuen kritischen Befunden',
-      'Automatischer Neu-Check, sobald sich die Rechtslage ändert',
-      'Score-Verlauf je Website, monatlich kündbar',
-    ],
-    cta: 'Monitoring buchen',
-    href: APP_URL + '/register?plan=monitor',
+    cta: 'Mit Start beginnen',
+    href: APP_URL + '/register?plan=single&module=cookie',
   },
   {
     id: 'pro',
     name: 'Pro',
-    price: '89 €',
+    price: PREIS_PRO,
     period: '/Monat',
-    note: 'oder 890 € im Jahr',
-    description: 'Alles frei für eine Domain.',
+    note: `oder ${PREIS_PRO_JAHR} im Jahr`,
+    description: 'Alle vier Säulen für eine Domain.',
     features: [
-      'Alle vier Säulen ohne Limit',
+      'Cookies, Barrierefreiheit, Datenschutz und Rechtstexte',
       'Einbettungscode für Cookie-Banner und Widget',
       'Unbegrenzte Fixes und laufendes Monitoring',
-      'Domainwechsel über den Support',
+      'Lohnt ab der zweiten Säule',
     ],
     cta: 'Pro buchen',
     href: APP_URL + '/register?plan=pro',
@@ -93,7 +79,7 @@ const PLANS: Plan[] = [
     note: `oder ${AGENTUR_PREIS_JAHR} im Jahr`,
     description: 'Für alle, die fremde Websites betreuen.',
     features: [
-      `${AGENTUR_PROJEKTE} Projekte inklusive`,
+      `${AGENTUR_PROJEKTE} Kundenwebsites inklusive, 12 € je Website`,
       'Voller Pro-Funktionsumfang je Projekt',
       `Erweiterbar um weitere ${AGENTUR_PROJEKTE} Projekte`,
       'Zentrale Übersicht über alle Domains',
@@ -103,17 +89,21 @@ const PLANS: Plan[] = [
   },
 ];
 
-export default function PricingSection() {
+export default function PricingSection({ kampagne }: { kampagne?: string } = {}) {
   // Herkunft (utm) reist mit in die Registrierung, damit ein Kauf seinem
-  // Kanal zugeordnet werden kann. Siehe lib/herkunft.ts.
-  const herkunft = useHerkunft();
+  // Kanal zugeordnet werden kann. Siehe lib/herkunft.ts. Ohne utm-Angabe
+  // traegt die Einstiegsseite ihre eigene Kennung ein (Startseite gegen
+  // Anzeigenziel), sonst laesst sich der Kauf keiner Seite zuordnen.
+  const gemessen = useHerkunft();
+  const herkunft = new URLSearchParams(gemessen);
+  if (kampagne && !herkunft.get('utm_campaign')) herkunft.set('utm_campaign', kampagne);
   return (
-    <section id="preise" className="bg-gray-50 py-20 scroll-mt-16">
+    <section id="preise" className="bg-gray-50 py-20 scroll-mt-16" aria-labelledby="preise-titel">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         <div className="text-center max-w-2xl mx-auto mb-14">
           <span className="text-xs font-semibold text-akzent-800 uppercase tracking-wide">Preise</span>
-          <h2 className="font-heading text-3xl sm:text-4xl font-extrabold text-gray-900 mt-3 mb-4">
+          <h2 id="preise-titel" className="font-heading text-3xl sm:text-4xl font-extrabold text-gray-900 mt-3 mb-4">
             Scannen ist kostenlos. Bezahlt wird erst das Beheben.
           </h2>
           <p className="text-gray-500 leading-relaxed">
@@ -125,7 +115,7 @@ export default function PricingSection() {
         {/* Der eine Ort fuer die Akzentfarbe als Flaeche: ein Rahmen um die
             Tarife, innen Karten in Weiss und Grau, nur Pro traegt Rand und Knopf. */}
         <div className="rounded-3xl border-2 border-akzent-400 bg-white p-4 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
           {PLANS.map((plan) => (
             <div
               key={plan.id}
@@ -149,14 +139,6 @@ export default function PricingSection() {
                 <span className="text-sm text-gray-500">{plan.period}</span>
               </div>
               <p className="text-xs text-gray-500 mb-6 min-h-[16px]">{plan.note ?? ''}</p>
-              {plan.id === 'pro' && (
-                <p className="text-xs text-akzent-800 -mt-4 mb-6">
-                  Early Access: die ersten {PLAETZE} bestätigten Plätze zahlen {PREIS_EARLY} für zwölf Monate.{' '}
-                  {/* Absoluter Anker: die Preistabelle steht unter /produkt, die
-                      Warteliste auf der Startseite. */}
-                  <a href="/#anmeldung" className="underline underline-offset-2 hover:text-akzent-900">Platz sichern</a>
-                </p>
-              )}
 
               <ul className="space-y-3 mb-8 flex-1">
                 {plan.features.map((feature, i) => (

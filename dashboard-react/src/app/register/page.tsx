@@ -29,9 +29,12 @@ const EINZELSAEULE_JE_MODUL = 29;
 
 const TARIFE = [
     { id: 'free', name: 'Free', price: '0 €', hint: '1 Fix' },
-    { id: 'single', name: 'Einzelsäule', price: '29 €/Monat', hint: 'je Säule' },
-    { id: 'pro', name: 'Pro', price: '89 €/Monat', hint: '1 Domain', popular: true },
-    { id: 'agency', name: 'Agentur', price: '599 €/Monat', hint: '25 Projekte' },
+    // Preisrunde 01.12.2026 (Variante A): Start 29 je Saeule, Pro 59, Agentur 299.
+    // Monitoring steht nicht mehr in der Preistabelle, bleibt hier aber
+    // buchbar, damit ?plan=monitor nicht in einen fremden Tarif faellt.
+    { id: 'single', name: 'Start', price: '29 €/Monat', hint: 'je Säule' },
+    { id: 'pro', name: 'Pro', price: '59 €/Monat', hint: '1 Domain', popular: true },
+    { id: 'agency', name: 'Agentur', price: '299 €/Monat', hint: '25 Projekte' },
     { id: 'monitor', name: 'Monitoring', price: '39 €/Monat', hint: 'bis 10 Websites' },
 ];
 

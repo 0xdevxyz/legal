@@ -8,6 +8,8 @@ import WebsiteScanner from './WebsiteScanner';
 export interface CheckPageSection {
   heading: string;
   body: string[];
+  /** Optionale Tabelle unter dem Text (z. B. Cookie-Kategorien). */
+  table?: { caption: string; head: string[]; rows: string[][] };
 }
 
 export interface CheckPageFaq {
@@ -22,6 +24,8 @@ export interface CheckPageProps {
   sections: CheckPageSection[];
   faq: CheckPageFaq[];
   related: { href: string; label: string }[];
+  /** Weitere strukturierte Daten neben FAQPage (z. B. WebApplication). */
+  jsonLd?: Record<string, unknown>[];
 }
 
 /**
@@ -31,7 +35,7 @@ export interface CheckPageProps {
  * Aufbau folgt der Suchintention: Das Tool steht oben, der erklaerende Text
  * darunter. Wer nach "... check" sucht, will pruefen, nicht lesen.
  */
-export default function CheckPage({ h1, lead, bullets, sections, faq, related }: CheckPageProps) {
+export default function CheckPage({ h1, lead, bullets, sections, faq, related, jsonLd = [] }: CheckPageProps) {
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -48,6 +52,13 @@ export default function CheckPage({ h1, lead, bullets, sections, faq, related }:
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
+      {jsonLd.map((daten, i) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(daten) }}
+        />
+      ))}
 
       <div className="container mx-auto px-4 pt-28 pb-12 max-w-4xl">
         <Link
@@ -97,6 +108,31 @@ export default function CheckPage({ h1, lead, bullets, sections, faq, related }:
                   <p key={i}>{p}</p>
                 ))}
               </div>
+              {s.table && (
+                <div className="mt-6 overflow-x-auto">
+                  <table className="w-full text-sm text-left border-collapse">
+                    <caption className="sr-only">{s.table.caption}</caption>
+                    <thead>
+                      <tr className="border-b-2 border-gray-200">
+                        {s.table.head.map((h) => (
+                          <th key={h} scope="col" className="py-2 pr-4 font-semibold text-gray-900">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.table.rows.map((zeile, i) => (
+                        <tr key={i} className="border-b border-gray-100 align-top">
+                          {zeile.map((zelle, j) => (
+                            j === 0
+                              ? <th key={j} scope="row" className="py-2 pr-4 font-semibold text-gray-900">{zelle}</th>
+                              : <td key={j} className="py-2 pr-4 text-gray-700">{zelle}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           ))}
 

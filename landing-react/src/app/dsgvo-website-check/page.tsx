@@ -64,6 +64,7 @@ export default function Page() {
         },
       ]}
       related={[
+        { href: '/cookie-checker/', label: 'Cookie Checker: Was lädt Ihre Website vor der Einwilligung?' },
         { href: '/bfsg-check', label: 'BFSG-Check: Barrierefreiheitsstärkungsgesetz prüfen' },
         {
           href: '/barrierefreiheit-website-testen',

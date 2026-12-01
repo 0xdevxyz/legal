@@ -217,7 +217,7 @@ async def require_accessibility_module(user: Dict[str, Any]) -> bool:
                     "enthalten. Reparaturen, Freigaben und die "
                     "Barrierefreiheitserklärung gehören zur Säule "
                     "„Barrierefreiheit\u201c (29 €/Monat) oder zum Pro-Paket "
-                    "(89 €/Monat, alle vier Säulen für eine Domain). "
+                    "(59 €/Monat, alle vier Säulen für eine Domain). "
                     "Freischalten unter „Abo & Rechnung\u201c.")
         )
     

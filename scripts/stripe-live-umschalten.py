@@ -52,8 +52,12 @@ STRIPE_API = "https://api.stripe.com/v1"
 
 # lookup_key -> (Produktname, Betrag in Cent, Intervall oder None, .env-Variable)
 KATALOG = [
-    ("complyo_pro_monthly",       "complyo Pro",          8900,   "month", "STRIPE_PRICE_PRO_MONTHLY"),
-    ("complyo_pro_yearly",        "complyo Pro",          89000,  "year",  "STRIPE_PRICE_PRO_YEARLY"),
+    # Preisrunde 01.12.2026 (Daniel, Variante A: Start 29, Pro 59, Agentur 299).
+    # Neue lookup_keys statt Umschreiben der alten: ein Stripe-Preis laesst
+    # sich im Betrag nicht aendern, und die alten Kennungen (89/599) bleiben
+    # als Rueckweg im Konto stehen.
+    ("complyo_pro_monthly_59",    "complyo Pro",          5900,   "month", "STRIPE_PRICE_PRO_MONTHLY"),
+    ("complyo_pro_yearly_590",    "complyo Pro",          59000,  "year",  "STRIPE_PRICE_PRO_YEARLY"),
     # Early Access hat seit dem 23.09.2026 keinen eigenen Preis mehr. Der
     # Nachlass laeuft ueber den Gutschein `early-access-12m` auf den regulaeren
     # Pro-Preis: 40 Euro Abzug, duration=repeating, duration_in_months=12.
@@ -62,8 +66,8 @@ KATALOG = [
     # Code beim Verlaengern durch, nicht Stripe". Das war nie so: es gab keine
     # Stelle, die verlaengert oder umstellt. Ein wiederkehrender Preis laeuft
     # unbefristet, und der Nachlass waere dauerhaft geblieben.
-    ("complyo_agency_monthly",    "complyo Agentur",      59900,  "month", "STRIPE_PRICE_AGENCY_MONTHLY"),
-    ("complyo_agency_yearly",     "complyo Agentur",      599000, "year",  "STRIPE_PRICE_AGENCY_YEARLY"),
+    ("complyo_agency_monthly_299", "complyo Agentur",     29900,  "month", "STRIPE_PRICE_AGENCY_MONTHLY"),
+    ("complyo_agency_yearly_2990", "complyo Agentur",     299000, "year",  "STRIPE_PRICE_AGENCY_YEARLY"),
     ("complyo_single_monthly",    "complyo Einzelsäule",  2900,   "month", "STRIPE_PRICE_SINGLE_MODULE"),
     ("complyo_monitor_monthly",   "complyo Monitoring",   3900,   "month", "STRIPE_PRICE_MONITOR_MONTHLY"),
     ("complyo_monitor_yearly",    "complyo Monitoring",   39000,  "year",  "STRIPE_PRICE_MONITOR_YEARLY"),
@@ -74,10 +78,10 @@ KATALOG = [
     # Beide Knoepfe stehen auf /agency, sobald das Limit erreicht ist.
     ("complyo_agency_extra_site", "complyo Agentur Zusatzplatz",
      2900,   "month", "STRIPE_PRICE_AGENCY_EXTRA_SITE"),
-    ("complyo_agency2_monthly",   "complyo Agentur Folgepaket",
-     59900,  "month", "STRIPE_PRICE_AGENCY2_MONTHLY"),
-    ("complyo_agency2_yearly",    "complyo Agentur Folgepaket",
-     599000, "year",  "STRIPE_PRICE_AGENCY2_YEARLY"),
+    ("complyo_agency2_monthly_299", "complyo Agentur Folgepaket",
+     29900,  "month", "STRIPE_PRICE_AGENCY2_MONTHLY"),
+    ("complyo_agency2_yearly_2990", "complyo Agentur Folgepaket",
+     299000, "year",  "STRIPE_PRICE_AGENCY2_YEARLY"),
 
     # ── Add-ons aus dem Add-on-Katalog (backend/addon_payment_routes.py) ─────
     # Die Betraege sind die, die der Katalog dem Kunden anzeigt. Weichen sie
@@ -88,9 +92,9 @@ KATALOG = [
     ("complyo_priority_support",  "complyo Priority Support",
      8900,   "month", "STRIPE_PRICE_PRIORITY_SUPPORT"),
     # Gleiches Angebot wie das Folgepaket (25 Projekte), deshalb derselbe
-    # Betrag. Bis zum 14.09.2026 standen hier 200 EUR.
-    ("complyo_agency_sites_extra", "complyo Extra Sites Paket",
-     59900,  "month", "STRIPE_PRICE_AGENCY_SITES_EXTRA"),
+    # Betrag. Bis zum 14.09.2026 standen hier 200 EUR, bis 01.12.2026 599 EUR.
+    ("complyo_agency_sites_extra_299", "complyo Extra Sites Paket",
+     29900,  "month", "STRIPE_PRICE_AGENCY_SITES_EXTRA"),
     ("complyo_expert_ai_audit",   "complyo Expert AI Act Audit",
      299900, None,    "STRIPE_PRICE_EXPERT_AUDIT"),
     ("complyo_implementation",    "complyo AI Act Implementation Support",
@@ -322,7 +326,7 @@ def env_schreiben(werte: dict) -> int:
     with open(ENV_PFAD, encoding="utf-8") as fh:
         zeilen = fh.readlines()
 
-    kopie = f"{ENV_PFAD}.bak-{datetime.now().strftime('%Y%m%d-%H%M')}-vor-live"
+    kopie = f"{ENV_PFAD}.bak-{datetime.now().strftime('%Y%m%d-%H%M')}-vor-stripe-skript"
     with open(kopie, "w", encoding="utf-8") as fh:
         fh.writelines(zeilen)
     os.chmod(kopie, 0o600)
@@ -333,9 +337,15 @@ def env_schreiben(werte: dict) -> int:
     for zeile in zeilen:
         name = zeile.split("=", 1)[0].strip()
         if name in offen and not zeile.lstrip().startswith("#"):
+            if zeile.split("=", 1)[1].strip() == offen[name]:
+                # Unveraendert: keine Kommentarzeile, sonst waechst die .env
+                # bei jedem Lauf um zwanzig Zeilen ohne Aussage.
+                offen.pop(name)
+                neu_zeilen.append(zeile)
+                continue
             # Den alten Wert als Kommentar stehen lassen: der Rueckweg soll
             # in der Datei selbst ablesbar sein, nicht nur in der Kopie.
-            neu_zeilen.append(f"# bis {datetime.now().strftime('%d.%m.%Y')} (Testmodus): {zeile.rstrip()}\n")
+            neu_zeilen.append(f"# bis {datetime.now().strftime('%d.%m.%Y')}: {zeile.rstrip()}\n")
             neu_zeilen.append(f"{name}={offen.pop(name)}\n")
             ersetzt.append(name)
         else:
@@ -376,14 +386,14 @@ BEWORBEN = {
     # lookup_key: (Datei, Schluessel im Katalog, Feldname)
     "complyo_comploai_guard":     ("backend/addon_payment_routes.py", "comploai_guard", "price_monthly"),
     "complyo_priority_support":   ("backend/addon_payment_routes.py", "priority_support", "price_monthly"),
-    "complyo_agency_sites_extra": ("backend/addon_payment_routes.py", "agency_sites_extra", "price_monthly"),
+    "complyo_agency_sites_extra_299": ("backend/addon_payment_routes.py", "agency_sites_extra", "price_monthly"),
     "complyo_expert_ai_audit":    ("backend/addon_payment_routes.py", "expert_ai_audit", "price"),
     "complyo_implementation":     ("backend/addon_payment_routes.py", "implementation_support", "price"),
     "complyo_custom_integration": ("backend/addon_payment_routes.py", "custom_integration", "price"),
-    "complyo_pro_monthly":        ("backend/stripe_routes.py", '"id": "pro"', "price_monthly"),
-    "complyo_pro_yearly":         ("backend/stripe_routes.py", '"id": "pro"', "price_yearly"),
-    "complyo_agency_monthly":     ("backend/stripe_routes.py", '"id": "agency"', "price_monthly"),
-    "complyo_agency_yearly":      ("backend/stripe_routes.py", '"id": "agency"', "price_yearly"),
+    "complyo_pro_monthly_59":     ("backend/stripe_routes.py", '"id": "pro"', "price_monthly"),
+    "complyo_pro_yearly_590":     ("backend/stripe_routes.py", '"id": "pro"', "price_yearly"),
+    "complyo_agency_monthly_299": ("backend/stripe_routes.py", '"id": "agency"', "price_monthly"),
+    "complyo_agency_yearly_2990": ("backend/stripe_routes.py", '"id": "agency"', "price_yearly"),
     "complyo_monitor_monthly":    ("backend/stripe_routes.py", '"id": "monitor"', "price_monthly"),
     "complyo_monitor_yearly":     ("backend/stripe_routes.py", '"id": "monitor"', "price_yearly"),
 }

@@ -1,17 +1,15 @@
 import type { Metadata } from 'next';
-import EarlyAccessKampagne from '@/components/kampagne/EarlyAccessKampagne';
+import Verkaufsseite from '@/components/kampagne/Verkaufsseite';
 
 /**
- * Startseite: die Early-Access-Seite mit Warteliste, darunter der Agentur-
- * Tarif als Kaufweg.
+ * Startseite: verkauft direkt (seit 01.12.2026, Preisrunde Variante A).
+ * Scan-Eingabe oben, darunter Nachweis, die Tarife Start 29 €, Pro 59 €,
+ * Agentur 299 € mit Kaufknopf, Agentur-Abschnitt, Fragen.
  *
- * Verlauf: Vom 02.09. bis 28.09.2026 stand hier die Early-Access-Seite, weil
- * Stripe im Testmodus lief. Ab dem 28.09. verkaufte "/" wieder (Hero, Scanner,
- * Preistabelle, Warteliste darunter). Seit dem 19.10.2026 steht die Warteliste
- * wieder vorn: Inhaber einzelner Websites sichern sich den Early-Access-Preis
- * fuer Pro, Agenturen buchen ihren Tarif direkt (AgenturAbschnitt in
- * EarlyAccessKampagne). Die Preistabelle mit allen Tarifen bleibt unter
- * /produkt erreichbar, dort auf noindex.
+ * Verlauf: 02.09. bis 28.09.2026 Early-Access-Seite (Stripe im Testmodus),
+ * 28.09. bis 19.10. Verkaufsseite, 19.10. bis 01.12. wieder die Warteliste
+ * (am 30.11. null bestätigte Plätze, ein Scan im November). Die alte
+ * Produktseite mit allen Tarifen bleibt unter /produkt auf noindex.
  *
  * Was beim Tausch mitgezogen werden muss (test_startseite_indexierung.py
  * haelt es fest):
@@ -24,13 +22,13 @@ import EarlyAccessKampagne from '@/components/kampagne/EarlyAccessKampagne';
 export const metadata: Metadata = {
   title: 'Complyo – Website-Compliance prüfen, reparieren, nachweisen',
   description:
-    'BFSG, Cookies, Datenschutz und Rechtstexte in einem Scan. Befunde werden im Werkzeug behoben und im Browser nachgemessen. Early Access für die ersten 100, Agentur-Tarif sofort buchbar.',
+    'BFSG, Cookies, Datenschutz und Rechtstexte in einem Scan. Befunde werden im Werkzeug behoben und im Browser nachgemessen. Ab 29 € im Monat, monatlich kündbar.',
   robots: { index: true, follow: true },
   alternates: { canonical: '/' },
   openGraph: {
     title: 'Complyo – Website-Compliance prüfen, reparieren, nachweisen',
     description:
-      'Ein Scan für Barrierefreiheit, Cookies, Datenschutz und Rechtstexte. Befunde werden behoben und nachgemessen, mit Prüfprotokoll. Early Access für die ersten 100.',
+      'Ein Scan für Barrierefreiheit, Cookies, Datenschutz und Rechtstexte. Befunde werden behoben und nachgemessen, mit Prüfprotokoll. Ab 29 € im Monat.',
     url: 'https://complyo.de',
     type: 'website',
   },
@@ -40,5 +38,5 @@ export default function Page() {
   // Eigene Kennung: organische Besucher der Startseite duerfen sich in der
   // Auswertung nicht mit dem bezahlten Anzeigen-Traffic von /early-access
   // vermischen.
-  return <EarlyAccessKampagne kampagne="startseite" />;
+  return <Verkaufsseite kampagne="startseite" />;
 }

@@ -7,14 +7,12 @@ import { AGENTUR_PREIS_MONAT, AGENTUR_PREIS_JAHR, AGENTUR_PROJEKTE } from './ang
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://app.complyo.de';
 
 /**
- * Der Agentur-Tarif als Kaufweg auf der Early-Access-Seite.
+ * Der Agentur-Tarif als eigener Abschnitt auf der Startseite.
  *
- * Seit dem 19.10.2026 steht auf "/" wieder die Warteliste. Inhaber einzelner
- * Websites sichern sich dort den Early-Access-Preis fuer Pro; der Nachlass
- * haengt an einem bestaetigten Platz, nicht an der Registrierung. Agenturen
- * betreuen fremde Websites und brauchen den Platz nicht: ihr Tarif ist
- * regulaer buchbar, ohne Warteliste. Dieser Abschnitt ist der einzige
- * Kaufweg auf der Seite, deshalb stehen die Pflichtangaben vor
+ * Bis zum 01.12.2026 stand auf "/" die Warteliste und dieser Abschnitt war
+ * der einzige Kaufweg. Seitdem verkauft die Startseite alle Tarife direkt
+ * (Preisrunde Variante A); der Abschnitt erklaert Agenturen, warum sich ihr
+ * Tarif rechnet. Wie bei jedem Kaufknopf stehen die Pflichtangaben vor
  * Vertragsschluss (Netto-Preis, Kuendbarkeit, Unternehmer nach § 14 BGB) hier
  * und nicht nur in den AGB.
  *
@@ -46,12 +44,11 @@ export default function AgenturAbschnitt() {
               <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">Für Agenturen</span>
             </div>
             <h2 id="agentur-titel" className="font-heading text-2xl sm:text-3xl font-extrabold mb-3">
-              Du betreust fremde Websites? Dann brauchst du keinen Platz auf der Liste.
+              Du betreust fremde Websites? Dann rechnet sich der Agentur-Tarif.
             </h2>
             <p className="text-gray-600 leading-relaxed mb-6">
               Der Agentur-Tarif ist sofort buchbar: {AGENTUR_PROJEKTE} Projekte mit dem vollen
               Pro-Funktionsumfang, eine Übersicht über alle Domains, Prüfnachweis je Kunde.
-              Der Early-Access-Nachlass gilt für Pro im Monatsabo, nicht für den Agentur-Tarif.
             </p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
               {LEISTUNGEN.map((l) => (

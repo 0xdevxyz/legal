@@ -4,8 +4,8 @@ import ArticlePage from '@/components/landing/ArticlePage';
 export const metadata: Metadata = {
   title: 'Cookie-Banner-Pflicht: Was 2026 wirklich gilt | Complyo',
   description:
-    'Cookie-Banner Pflicht: Wann ein Banner nötig ist, wann nicht – und welche Anforderungen ein rechtssicherer Banner nach TDDDG und DSGVO erfüllen muss.',
-  keywords: 'Cookie Banner Pflicht, Cookie-Banner Pflicht, Cookie Banner rechtssicher, TDDDG Cookies',
+    'Cookie-Banner Pflicht: Wann ein Banner nötig ist, wann nicht – und welche Anforderungen ein Banner nach TDDDG und DSGVO erfüllen muss.',
+  keywords: 'Cookie Banner Pflicht, Cookie-Banner Pflicht, TDDDG Cookies',
   alternates: { canonical: '/ratgeber/cookie-banner-pflicht/' },
   openGraph: {
     title: 'Cookie-Banner-Pflicht: Was 2026 wirklich gilt',
@@ -21,7 +21,7 @@ export default function Page() {
     <ArticlePage
       slug="cookie-banner-pflicht"
       h1="Cookie-Banner-Pflicht: Was wirklich gilt"
-      lead="Nicht jede Website braucht ein Cookie-Banner – aber die meisten haben eines, das den Anforderungen nicht genügt. Dieser Beitrag klärt, wann die Pflicht greift und woran rechtssichere Banner in der Praxis scheitern."
+      lead="Nicht jede Website braucht ein Cookie-Banner – aber die meisten haben eines, das den Anforderungen nicht genügt. Dieser Beitrag klärt, wann die Pflicht greift und woran Banner in der Praxis scheitern."
       updated="27. Juli 2026"
       readingMinutes={8}
       sections={[
@@ -110,6 +110,7 @@ export default function Page() {
       }}
       related={[
         { href: '/ratgeber/wordpress-cookie-banner/', label: 'Cookie-Banner in WordPress richtig einrichten' },
+        { href: '/cookie-checker/', label: 'Cookie Checker: Website auf Cookies prüfen' },
         { href: '/dsgvo-website-check/', label: 'DSGVO-Website-Check' },
       ]}
     />

@@ -62,15 +62,17 @@ STRIPE_WEBHOOK_SECRET = _webhook_secret
 # pro:            49€/Monat, 490€/Jahr — 1 Domain, alle 4 Säulen
 # agency:         299€/Monat, 2.990€/Jahr — 25 Domains
 # single:         19€/Monat — 1 Säule nach Wahl
+# Preisrunde vom 01.12.2026 (Daniel, Variante A): Einstieg 29 (Einzelsaeule),
+# Pro 89->59, Agentur 599->299, Early Access entfaellt. Davor:
 # Preisrunde vom 07.09.2026 ("Weg B", wertbasiert): Pro 49->89, Agentur
 # 299->599, Monitoring 19->39, Einzelsaeule 19->29. Die alten Price-IDs stehen
 # auskommentiert in der .env; zahlende Bestandskunden gab es zu dem Zeitpunkt
 # keine, deshalb war kein Bestandsschutz noetig.
 STRIPE_PRICES = {
-    "pro_monthly":     os.getenv("STRIPE_PRICE_PRO_MONTHLY", None),      # 89€/Monat
-    "pro_yearly":      os.getenv("STRIPE_PRICE_PRO_YEARLY", None),       # 890€/Jahr
-    "agency_monthly":  os.getenv("STRIPE_PRICE_AGENCY_MONTHLY", None),   # 599€/Monat
-    "agency_yearly":   os.getenv("STRIPE_PRICE_AGENCY_YEARLY", None),    # 5.990€/Jahr
+    "pro_monthly":     os.getenv("STRIPE_PRICE_PRO_MONTHLY", None),      # 59€/Monat
+    "pro_yearly":      os.getenv("STRIPE_PRICE_PRO_YEARLY", None),       # 590€/Jahr
+    "agency_monthly":  os.getenv("STRIPE_PRICE_AGENCY_MONTHLY", None),   # 299€/Monat
+    "agency_yearly":   os.getenv("STRIPE_PRICE_AGENCY_YEARLY", None),    # 2.990€/Jahr
     "single_monthly":  os.getenv("STRIPE_PRICE_SINGLE_MODULE", None),    # 29€/Monat
     "monitor_monthly": os.getenv("STRIPE_PRICE_MONITOR_MONTHLY", None),  # 39€/Monat
     "monitor_yearly":  os.getenv("STRIPE_PRICE_MONITOR_YEARLY", None),   # 390€/Jahr
@@ -93,7 +95,7 @@ STRIPE_PRICES = {
     # Fehlt die Kennung, lehnt der Checkout ab: "Dieser Tarif ist derzeit
     # nicht buchbar" statt eines falschen Betrags.
     "agency_extra_monthly": os.getenv("STRIPE_PRICE_AGENCY_EXTRA_SITE"),
-    # agency2: weitere 25 Websites, 599 EUR/Monat (Agentur-Seite, "Agency Plan 2")
+    # agency2: weitere 25 Websites, 299 EUR/Monat (Agentur-Seite, "Agency Plan 2")
     "agency2_monthly": os.getenv("STRIPE_PRICE_AGENCY2_MONTHLY"),
     "agency2_yearly":  os.getenv("STRIPE_PRICE_AGENCY2_YEARLY"),
 }
@@ -704,9 +706,9 @@ async def get_plans():
             {"id": "free", "name": "Free", "price_monthly": 0, "price_yearly": 0, "websites_max": 1, "fixes_limit": 1},
             {"id": "monitor", "name": "Monitoring", "price_monthly": 39, "price_yearly": 390, "websites_max": 10, "fixes_limit": 0,
              "price_id_monthly": STRIPE_PRICES.get("monitor_monthly"), "price_id_yearly": STRIPE_PRICES.get("monitor_yearly")},
-            {"id": "pro", "name": "Pro", "price_monthly": 89, "price_yearly": 890, "websites_max": 1, "fixes_limit": 999999,
+            {"id": "pro", "name": "Pro", "price_monthly": 59, "price_yearly": 590, "websites_max": 1, "fixes_limit": 999999,
              "price_id_monthly": STRIPE_PRICES.get("pro_monthly"), "price_id_yearly": STRIPE_PRICES.get("pro_yearly")},
-            {"id": "agency", "name": "Agency", "price_monthly": 599, "price_yearly": 5990, "websites_max": 25, "fixes_limit": 999999,
+            {"id": "agency", "name": "Agency", "price_monthly": 299, "price_yearly": 2990, "websites_max": 25, "fixes_limit": 999999,
              "price_id_monthly": STRIPE_PRICES.get("agency_monthly"), "price_id_yearly": STRIPE_PRICES.get("agency_yearly")},
         ]
     }

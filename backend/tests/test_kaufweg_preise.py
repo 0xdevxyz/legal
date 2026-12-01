@@ -45,8 +45,9 @@ def _backend_preise():
 
 def test_backend_kennt_die_erwarteten_tarife():
     preise = _backend_preise()
-    assert preise.get("pro") == (89, 890), f"Pro-Tarif unerwartet: {preise.get('pro')}"
-    assert preise.get("agency") == (599, 5990)
+    # Preisrunde 01.12.2026 (Variante A): Pro 59, Agentur 299
+    assert preise.get("pro") == (59, 590), f"Pro-Tarif unerwartet: {preise.get('pro')}"
+    assert preise.get("agency") == (299, 2990)
     assert preise.get("monitor") == (39, 390)
 
 
