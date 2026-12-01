@@ -57,7 +57,7 @@ import time
 import sys
 
 import feedparser
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -413,6 +413,56 @@ def pruefe_datensicherung() -> list:
         befunde.append(("sicherung-ohne-zeitpunkt",
                         "Marke der Datensicherung trägt keinen lesbaren Zeitpunkt."))
 
+    return befunde
+
+
+# Crons mit Marke (scripts/cron-lauf.sh): Name -> laengster erlaubter Abstand in
+# Stunden. Wochenlaeufe: 7 Tage plus ein Tag Puffer. Eingetragen 01.12.2026
+# (Entscheidung Daniel 30.11.2026, Punkt 22).
+CRON_MARKEN_DIR = Path(os.getenv("WAECHTER_CRON_MARKEN", "/data/waechter"))
+CRON_ERWARTET = {
+    "farben": 8 * 24,       # Bannerfarben nachziehen, montags 05:20 UTC
+    "pruefstand": 8 * 24,   # Pruefstand ueber den Bestand, sonntags 03:30 UTC
+}
+# pruefstand-lauf.sh meldet mit Exitcode 1 eine neue Verdachtsart oder einen
+# Score-Absturz: das IST der Befund, den Daniel sehen soll, mit eigenem Text.
+CRON_BEFUND_TEXT = {
+    ("pruefstand", 1): "Prüfstand: neue Verdachtsart oder Score-Absturz gegenüber dem vorigen Lauf "
+                       "(Vergleich unter /home/clawd/pruefstand/laeufe/, letzter Lauf, vergleich.txt).",
+}
+
+
+def pruefe_cronlaeufe(jetzt=None) -> list:
+    """Liefen die Wochen-Crons, und liefen sie sauber?
+
+    Drei Zustaende wie bei der Datensicherung: lief und war gut, lief und
+    scheiterte, lief nicht (Marke fehlt oder ist zu alt). Der dritte ist der,
+    den ein Herzschlag-Waechter sonst nie sieht.
+    """
+    jetzt = jetzt or datetime.now(timezone.utc)
+    befunde = []
+    for name, max_stunden in CRON_ERWARTET.items():
+        pfad = CRON_MARKEN_DIR / f"cron-{name}.json"
+        if not pfad.exists():
+            befunde.append((f"cron-{name}-nie-gelaufen",
+                            f"Cron '{name}' hat keine Marke ({pfad}): nie gelaufen oder "
+                            "ohne scripts/cron-lauf.sh eingetragen."))
+            continue
+        try:
+            marke = json.loads(pfad.read_text())
+            ende = datetime.fromisoformat(str(marke.get("ende", "")).replace("Z", "+00:00"))
+        except Exception as e:
+            befunde.append((f"cron-{name}-marke-unlesbar", f"Marke von Cron '{name}' nicht lesbar: {e}"))
+            continue
+        alter = (jetzt - ende).total_seconds() / 3600
+        if alter > max_stunden:
+            befunde.append((f"cron-{name}-veraltet",
+                            f"Cron '{name}' lief zuletzt vor {alter:.0f} h (Grenze {max_stunden} h)."))
+        rc = marke.get("exit")
+        if rc not in (0, None):
+            text = CRON_BEFUND_TEXT.get(
+                (name, rc), f"Cron '{name}' endete mit Exitcode {rc} (Log /var/log/complyo-{name}.log).")
+            befunde.append((f"cron-{name}-exit-{rc}", text))
     return befunde
 
 
@@ -952,6 +1002,10 @@ async def main() -> int:
     except Exception as e:
         befunde.append(("einbau-pruefung-abgestuerzt",
                         f"Prüfung des Widget-Einbaus fehlgeschlagen: {e}"))
+    try:
+        befunde.extend(pruefe_cronlaeufe())
+    except Exception as e:
+        befunde.append(("cron-pruefung-abgestuerzt", f"Prüfung der Cron-Läufe fehlgeschlagen: {e}"))
     befunde.extend(pruefe_host_signale())
     befunde.extend(pruefe_bezahlweg())
 
