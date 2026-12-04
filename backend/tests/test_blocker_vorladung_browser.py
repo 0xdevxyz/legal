@@ -326,8 +326,9 @@ class TestEinstellungsfenster:
             _warte_banner(page)
             page.evaluate("() => window.complyo.openPreferences()")
             page.wait_for_selector("#complyo-settings-modal", timeout=4000)
-            page.click('.cps-tab[data-tab="services"]')
-            page.wait_for_timeout(300)
+            # Seit Widget 3.0.0 hat jede Kategorie ihren Reiter; die Angaben
+            # stehen aufgeklappt in der Zeile des Dienstes.
+            page.wait_for_selector('#cps-services-list .cps-service-item', state="attached", timeout=4000)
             text = page.inner_text("#cps-services-list")
             for erwartet in ("VISITOR_INFO1_LIVE", "6 Monate", "Video-Plattform", "Art. 6 Abs. 1 lit. a", "Vereinigte Staaten"):
                 assert erwartet in text or erwartet in page.evaluate(

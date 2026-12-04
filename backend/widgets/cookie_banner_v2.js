@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '2.5.0';
+    const VERSION = '3.0.0';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -1899,586 +1899,368 @@
             document.head.appendChild(style);
         }
         
-        getStyles() {
-            const { primaryColor, accentColor, textColor, bgColor, layout, position } = this.config;
-            // WCAG 1.4.3: Schrift auf Marken-/Akzentfarbe automatisch lesbar
-            // halten — dieselbe Regel wie beim Floating-Button. Der Hover
-            // wechselt den Hintergrund auf accentColor, braucht also eine
-            // eigene Textfarbe.
-            const primaryTextColor = this.constructor.lesbareSchrift(primaryColor);
-            const accentTextColor = this.constructor.lesbareSchrift(accentColor);
-            // Markenfarbe als Schrift (Link-Knopf) und gedaempfte Schrift statt
-            // Deckkraft (Fusszeile, Branding) — beides gegen den Bannergrund
-            // gerechnet, nicht geraten.
-            const linkColor = this.constructor.lesbareMarkenschrift(primaryColor, bgColor);
-            const leiseColor = this.constructor.gedaempfteSchrift(textColor, bgColor);
-            const primaryRand = this.constructor.knopfRand(primaryColor, bgColor);
-            const accentRand = this.constructor.knopfRand(accentColor, bgColor);
+        /**
+         * Farben, aus denen Banner und Einstellungsfenster gebaut sind.
+         *
+         * Alles leitet sich aus den vier Angaben der Konfiguration ab (Grund,
+         * Schrift, Hauptfarbe, Akzent). Linien, leise Flaechen und die Spur der
+         * Schalter sind Mischungen aus Schrift und Grund, damit das Fenster auf
+         * hellem wie auf dunklem Grund ruhig bleibt und keine feste Graustufe
+         * neben einer Kundenfarbe steht.
+         */
+        palette() {
+            const K = this.constructor;
+            const hexOk = (v) => typeof v === 'string' && K._kanaele(v) !== null;
+            const bgColor = hexOk(this.config.bgColor) ? this.config.bgColor.trim() : DEFAULT_CONFIG.bgColor;
+            const textColor = hexOk(this.config.textColor) ? this.config.textColor.trim() : DEFAULT_CONFIG.textColor;
+            const primaryColor = hexOk(this.config.primaryColor) ? this.config.primaryColor.trim() : DEFAULT_CONFIG.primaryColor;
+            const mische = (anteil) => {
+                const a = K._kanaele(textColor), b = K._kanaele(bgColor);
+                return K._hex(a.map((v, i) => v * anteil + b[i] * (1 - anteil)));
+            };
+            // Spur eines ausgeschalteten Schalters: gerade so kraeftig, dass sie
+            // sich mit 3:1 vom Grund abhebt (WCAG 1.4.11), nicht kraeftiger.
+            let spur = mische(0.4);
+            for (let a = 0.4; a <= 1.0001; a += 0.05) {
+                spur = mische(a);
+                const k = K.kontrast(spur, bgColor);
+                if (k !== null && k >= 3) break;
+            }
+            return {
+                bgColor, textColor, primaryColor,
+                primaryTextColor: K.lesbareSchrift(primaryColor),
+                primaryRand: K.knopfRand(primaryColor, bgColor),
+                linkColor: K.lesbareMarkenschrift(primaryColor, bgColor),
+                leiseColor: K.gedaempfteSchrift(textColor, bgColor),
+                linie: mische(0.14),
+                flaeche: mische(0.05),
+                spur
+            };
+        }
 
-            return `
-                /* Complyo Cookie Banner Styles v${VERSION} - Modern Edition */
+        /**
+         * Macht aus dem Stil-Text Regeln, die eine Kundenseite nicht
+         * ueberschreibt: jede Angabe bekommt !important.
+         *
+         * Themes stellen Knoepfe, Ueberschriften und Listen gern global und mit
+         * !important um (spedition-mahn.de: alle drei Bannerknoepfe goldgelb mit
+         * Theme-Schatten, panoart360.de: Fokusrahmen entfernt). Eine Regel ohne
+         * !important verliert dagegen, egal wie genau der Selektor ist. Die
+         * Angaben in @keyframes bleiben, wie sie sind: dort macht !important
+         * die Angabe ungueltig.
+         */
+        static hart(css) {
+            return String(css)
+                .replace(/(@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\})|;/g,
+                    (treffer, bild) => bild ? bild : ' !important;')
+                .replace(/(\s*!important)+\s*!important/g, ' !important');
+        }
+
+        getStyles() {
+            const { bgColor, textColor, primaryColor, primaryTextColor, primaryRand,
+                    linkColor, leiseColor, linie } = this.palette();
+
+            return this.constructor.hart(`
+                /* Complyo Cookie Banner v${VERSION} */
                 .complyo-cookie-banner {
                     font-family: var(--complyo-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
-                    font-size: 14px;
-                    line-height: 1.45;
-                    box-sizing: border-box;
+                    font-size: 15px;
+                    line-height: 1.55;
+                    color: ${textColor};
+                    text-align: left;
+                    -webkit-font-smoothing: antialiased;
                 }
-                
+
+                /* Alles im Banner beginnt beim Standard des Browsers, nicht bei
+                   den Regeln der Kundenseite. */
                 .complyo-cookie-banner * {
+                    all: revert;
                     box-sizing: border-box;
+                    font-family: inherit;
                 }
-                
-                /* Banner Layout (Bottom/Top) - Modern Glassmorphism */
+
+                .complyo-cookie-banner.complyo-pausiert {
+                    display: none;
+                }
+
+                /* Leiste unten oder oben */
                 .complyo-banner-layout {
+                    display: block;
                     position: fixed;
                     left: 0;
                     right: 0;
                     z-index: 999999;
-                    background: linear-gradient(135deg, ${bgColor}f5 0%, ${bgColor}fa 100%);
-                    backdrop-filter: blur(20px) saturate(180%);
-                    -webkit-backdrop-filter: blur(20px) saturate(180%);
+                    background: ${bgColor};
                     color: ${textColor};
-                    padding: 28px;
-                    box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.12), 0 -2px 8px rgba(0, 0, 0, 0.08);
-                    border-top: 1px solid rgba(255, 255, 255, 0.2);
+                    padding: 24px 28px 16px;
+                    border: 0 solid ${linie};
+                    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.14);
                     opacity: 0;
-                    transition: opacity 0.4s ease-out, transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-                    /* Höhe begrenzen, damit der Bottom/Top-Banner bei langem
-                       Beschreibungstext nicht den gesamten Viewport ausfüllt,
-                       sondern ein Streifen bleibt und bei Bedarf scrollt. */
+                    transition: opacity 0.25s ease, transform 0.3s ease;
                     max-height: 85vh;
                     overflow-y: auto;
                 }
-                
+
                 .complyo-banner-layout.complyo-position-bottom {
                     bottom: 0;
-                    transform: translateY(100%);
+                    border-top-width: 1px;
+                    transform: translateY(24px);
                 }
-                
-                .complyo-banner-layout.complyo-position-bottom.complyo-show {
-                    opacity: 1;
-                    transform: translateY(0);
-                    animation: slideUpFade 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-                }
-                
+
                 .complyo-banner-layout.complyo-position-top {
                     top: 0;
-                    transform: translateY(-100%);
-                    border-top: none;
-                    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+                    border-bottom-width: 1px;
+                    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.14);
+                    transform: translateY(-24px);
                 }
-                
-                .complyo-banner-layout.complyo-position-top.complyo-show {
+
+                .complyo-banner-layout.complyo-show {
                     opacity: 1;
                     transform: translateY(0);
-                    animation: slideDownFade 0.5s cubic-bezier(0.4, 0, 0.2, 1);
                 }
-                
-                @keyframes slideUpFade {
-                    0% {
-                        transform: translateY(100%);
-                        opacity: 0;
-                    }
-                    100% {
-                        transform: translateY(0);
-                        opacity: 1;
-                    }
-                }
-                
-                @keyframes slideDownFade {
-                    0% {
-                        transform: translateY(-100%);
-                        opacity: 0;
-                    }
-                    100% {
-                        transform: translateY(0);
-                        opacity: 1;
-                    }
-                }
-                
-                /* Box/Modal Layout - Clean & Professional */
+
+                /* Fenster in der Mitte */
                 .complyo-box-layout {
+                    display: block;
                     position: fixed;
                     top: 50%;
                     left: 50%;
-                    transform: translate(-50%, -50%) scale(0.95);
+                    transform: translate(-50%, -48%);
+                    z-index: 1000000;
+                    width: calc(100% - 32px);
+                    max-width: 680px;
+                    max-height: 88vh;
+                    overflow-y: auto;
                     background: ${bgColor};
                     color: ${textColor};
+                    padding: 30px 32px 18px;
+                    border: 1px solid ${linie};
                     border-radius: var(--complyo-radius-card, 12px);
-                    padding: 28px 32px;
-                    max-width: 760px;
-                    width: 92%;
-                    max-height: 85vh;
-                    overflow-y: auto;
-                    box-shadow: 0 24px 72px rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.1);
-                    z-index: 1000000;
+                    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
                     opacity: 0;
-                    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+                    transition: opacity 0.25s ease, transform 0.3s ease;
                 }
-                
+
                 .complyo-box-layout.complyo-show {
                     opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
+                    transform: translate(-50%, -50%);
                 }
-                
-                /* Backdrop for modal */
+
                 .complyo-backdrop {
+                    display: block;
                     position: fixed;
                     top: 0;
                     left: 0;
                     right: 0;
                     bottom: 0;
-                    background: rgba(0, 0, 0, 0.65);
-                    backdrop-filter: blur(4px);
-                    -webkit-backdrop-filter: blur(4px);
+                    background: rgba(17, 20, 24, 0.55);
                     z-index: 999998;
                     opacity: 0;
-                    transition: opacity 0.35s ease-out;
+                    transition: opacity 0.25s ease;
                 }
-                
+
                 .complyo-backdrop.complyo-show {
                     opacity: 1;
                 }
-                
-                /* Content */
+
                 .complyo-content {
-                    max-width: 1200px;
+                    display: block;
+                    max-width: 1160px;
                     margin: 0 auto;
                 }
-                
-                .complyo-box-layout .complyo-content {
-                    max-width: 100%;
-                }
-                
-                .complyo-title {
-                    margin: 0 0 14px 0;
-                    font-size: 21px;
-                    font-weight: 700;
-                    color: ${textColor};
-                    text-align: center;
-                    letter-spacing: -0.02em;
-                    line-height: 1.25;
+
+                .complyo-main {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr) 300px;
+                    gap: 28px 40px;
+                    align-items: center;
                 }
 
-                .complyo-description {
-                    margin: 0 0 12px 0;
-                    color: ${textColor};
-                    opacity: 0.88;
-                    line-height: 1.5;
-                    font-size: 14px;
-                    text-align: left;
-                    white-space: pre-line;
-                }
-                
-                .complyo-description a {
-                    color: ${primaryColor};
-                    text-decoration: underline;
-                    font-weight: 500;
-                }
-                
-                .complyo-description a:hover {
-                    color: ${accentColor};
-                }
-                
-                .complyo-age-notice {
-                    margin: 24px 0 0 0;
-                    padding: 16px 20px;
-                    background: #f9fafb;
-                    border-left: 4px solid ${primaryColor};
-                    font-size: 13.5px;
-                    color: ${textColor};
-                    opacity: 0.85;
-                    line-height: 1.65;
-                    border-radius: 4px;
-                }
-                
-                /* Two-Column-Layout: Text links, Buttons rechts daneben */
-                .complyo-main {
-                    display: flex;
-                    align-items: center;
-                    gap: 0;
+                .complyo-box-layout .complyo-main {
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 24px;
                 }
 
                 .complyo-text {
-                    flex: 1 1 auto;
+                    display: block;
                     min-width: 0;
-                    padding-right: 36px;
                 }
 
-                .complyo-main .complyo-title {
-                    text-align: left;
+                .complyo-title {
+                    display: block;
+                    margin: 0 0 10px;
+                    padding: 0;
+                    font-size: 21px;
+                    font-weight: 700;
+                    line-height: 1.25;
+                    letter-spacing: -0.01em;
+                    color: ${textColor};
                 }
 
-                .complyo-main .complyo-description:last-child,
-                .complyo-main .complyo-age-notice:last-child {
+                /* Der Text scrollt in seinem Feld, Titel und Knoepfe bleiben
+                   stehen. So fuellt ein langer Einwilligungstext nie die Seite. */
+                .complyo-lesetext {
+                    display: block;
+                    max-height: 132px;
+                    overflow-y: auto;
+                    padding: 0 12px 22px 0;
+                    scrollbar-width: thin;
+                    scrollbar-color: ${linie} transparent;
+                    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+                    mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+                }
+
+                .complyo-box-layout .complyo-lesetext {
+                    max-height: min(34vh, 250px);
+                }
+
+                .complyo-description {
+                    display: block;
+                    margin: 0 0 10px;
+                    padding: 0;
+                    font-size: 14.5px;
+                    font-weight: 400;
+                    line-height: 1.6;
+                    color: ${leiseColor};
+                    white-space: pre-line;
+                }
+
+                .complyo-description:last-child {
                     margin-bottom: 0;
                 }
 
-                /* Buttons - Clean & Professional */
-                .complyo-actions {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 10px;
-                    flex: 0 0 250px;
-                    padding-left: 36px;
-                    border-left: 1px solid rgba(0, 0, 0, 0.09);
+                .complyo-description a {
+                    color: ${linkColor};
+                    text-decoration: underline;
                 }
 
+                .complyo-age-notice {
+                    display: block;
+                    margin: 10px 0 0;
+                    padding: 10px 14px;
+                    border-left: 3px solid ${linie};
+                    font-size: 14px;
+                    line-height: 1.55;
+                    color: ${leiseColor};
+                }
+
+                .complyo-actions {
+                    display: grid;
+                    grid-template-columns: minmax(0, 1fr);
+                    gap: 10px;
+                }
+
+                /* Im Fenster: Annehmen und Ablehnen nebeneinander, die
+                   Einstellungen in voller Breite darunter. Drei Spalten waeren
+                   fuer die langen Beschriftungen zu schmal. */
+                .complyo-box-layout .complyo-actions {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 12px;
+                }
+
+                /* Drei gleich grosse Knoepfe: Annehmen und Ablehnen sehen gleich
+                   aus, keiner ist der leichtere Weg. */
                 .complyo-btn {
-                    padding: 13px 26px;
-                    border: none;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100%;
+                    min-height: 48px;
+                    margin: 0;
+                    padding: 10px 16px;
                     font-size: 15px;
                     font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-                    width: 100%;
+                    line-height: 1.25;
+                    letter-spacing: 0;
                     text-align: center;
-                    letter-spacing: -0.01em;
-                }
-                
-                .complyo-btn:focus {
-                    outline: 3px solid ${primaryColor};
-                    outline-offset: 2px;
-                }
-                
-                .complyo-btn-rounded {
+                    text-transform: none;
+                    text-decoration: none;
+                    text-shadow: none;
+                    white-space: normal;
+                    overflow-wrap: break-word;
+                    hyphens: manual;
+                    cursor: pointer;
+                    border: 1px solid transparent;
                     border-radius: var(--complyo-radius-btn, 10px);
+                    box-shadow: none;
+                    transition: filter 0.15s ease, background-color 0.15s ease;
+                    -webkit-appearance: none;
+                    appearance: none;
                 }
-                
-                .complyo-btn-square {
-                    border-radius: 6px;
-                }
-                
-                .complyo-btn-pill {
-                    border-radius: 100px;
-                }
-                
+
                 .complyo-btn-primary {
                     background: ${primaryColor};
                     color: ${primaryTextColor};
-                    box-shadow: inset 0 0 0 1.5px ${primaryRand}, 0 2px 8px rgba(0, 0, 0, 0.08);
+                    border-color: ${primaryRand};
                 }
-                
-                .complyo-btn-primary:hover {
-                    background: ${accentColor};
-                    color: ${accentTextColor};
-                    box-shadow: inset 0 0 0 1.5px ${accentRand}, 0 4px 12px rgba(0, 0, 0, 0.12);
-                    transform: translateY(-1px);
-                }
-                
-                .complyo-btn-primary:active {
-                    transform: translateY(0);
-                    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-                }
-                
-                /* DSGVO/DSK: "Ablehnen" muss gleichwertig zu "Akzeptieren" sein
-                   (gleiche Größe, gleiche visuelle Gewichtung). Daher ebenfalls
-                   gefüllt mit Schatten – kein schwächerer Outline-Button. */
+
                 .complyo-btn-secondary {
-                    background: #4b5563;
-                    color: white;
-                    border: none;
-                    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                    background: ${primaryColor};
+                    color: ${primaryTextColor};
+                    border-color: ${primaryRand};
                 }
 
+                .complyo-btn-primary:hover,
                 .complyo-btn-secondary:hover {
-                    background: #374151;
-                    transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+                    filter: brightness(0.93);
                 }
 
-                .complyo-btn-secondary:active {
-                    transform: translateY(0);
-                    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-                }
-                
                 .complyo-btn-link {
                     background: transparent;
                     color: ${linkColor};
-                    padding: 14px;
-                    font-weight: 500;
-                    text-decoration: underline;
-                    font-size: 15px;
+                    border-color: ${linie};
                 }
-                
+
                 .complyo-btn-link:hover {
-                    color: ${accentColor};
-                    background: rgba(0, 0, 0, 0.02);
+                    border-color: ${linkColor};
                 }
-                
-                .complyo-btn-link:active {
-                    background: rgba(0, 0, 0, 0.04);
+
+                .complyo-box-layout .complyo-btn-link {
+                    grid-column: 1 / -1;
                 }
-                
-                /* Settings Modal */
-                .complyo-settings-modal {
-                    position: fixed;
-                    top: 50%;
-                    left: 50%;
-                    transform: translate(-50%, -50%) scale(0.9);
-                    background: ${bgColor};
-                    color: ${textColor};
-                    border-radius: 16px;
-                    padding: 32px;
-                    max-width: 700px;
-                    width: 90%;
-                    max-height: 80vh;
-                    overflow-y: auto;
-                    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-                    z-index: 1000000;
-                    opacity: 0;
-                    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+
+                .complyo-btn:focus-visible,
+                .complyo-footer a:focus-visible,
+                .complyo-branding-link:focus-visible,
+                .complyo-lesetext:focus-visible {
+                    outline: 2px solid ${linkColor};
+                    outline-offset: 2px;
                 }
-                
-                .complyo-settings-modal.complyo-show {
-                    opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
-                }
-                
-                .complyo-settings-header {
+
+                .complyo-fuss {
                     display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 24px;
-                }
-                
-                .complyo-settings-title {
-                    font-size: 24px;
-                    font-weight: 600;
-                    margin: 0;
-                }
-                
-                .complyo-close-btn {
-                    background: none;
-                    border: none;
-                    font-size: 24px;
-                    cursor: pointer;
-                    color: ${textColor};
-                    opacity: 0.6;
-                    padding: 4px;
-                    line-height: 1;
-                }
-                
-                .complyo-close-btn:hover {
-                    opacity: 1;
-                }
-                
-                /* Cookie Categories */
-                .complyo-category {
-                    margin-bottom: 20px;
-                    padding: 16px;
-                    background: rgba(0, 0, 0, 0.02);
-                    border-radius: 8px;
-                    border: 1px solid rgba(0, 0, 0, 0.05);
-                }
-                
-                .complyo-category-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 8px;
-                }
-                
-                .complyo-category-info {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                }
-                
-                .complyo-category-name {
-                    font-weight: 600;
-                    font-size: 16px;
-                }
-                
-                .complyo-service-count {
-                    display: inline-block;
-                    background: ${primaryColor};
-                    color: white;
-                    font-size: 11px;
-                    font-weight: 600;
-                    padding: 2px 8px;
-                    border-radius: 12px;
-                    min-width: 20px;
-                    text-align: center;
-                }
-                
-                .complyo-category-desc {
-                    font-size: 13px;
-                    opacity: 0.8;
-                    margin: 0 0 12px 0;
-                    line-height: 1.5;
-                }
-                
-                /* Services List */
-                .complyo-services-list {
-                    margin-top: 12px;
-                    padding-left: 0;
-                    border-left: 2px solid rgba(0, 0, 0, 0.08);
-                    margin-left: 8px;
-                }
-                
-                .complyo-service-item {
-                    padding: 12px 16px;
-                    margin-bottom: 8px;
-                    background: white;
-                    border-radius: 6px;
-                    border: 1px solid rgba(0, 0, 0, 0.06);
-                }
-                
-                .complyo-service-header {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 6px;
-                }
-                
-                .complyo-service-info {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    flex: 1;
-                }
-                
-                .complyo-service-name {
-                    font-weight: 500;
-                    font-size: 14px;
-                    color: ${textColor};
-                }
-                
-                .complyo-cookie-count {
-                    display: inline-block;
-                    background: rgba(0, 0, 0, 0.06);
-                    color: ${textColor};
-                    font-size: 10px;
-                    font-weight: 600;
-                    padding: 2px 6px;
-                    border-radius: 10px;
-                    opacity: 0.7;
-                }
-                
-                .complyo-service-desc {
-                    font-size: 12px;
-                    opacity: 0.7;
-                    margin: 4px 0;
-                    line-height: 1.4;
-                }
-                
-                .complyo-service-link {
-                    font-size: 11px;
-                    color: ${primaryColor};
-                    text-decoration: none;
-                    font-weight: 500;
-                    display: inline-block;
-                    margin-top: 4px;
-                }
-                
-                .complyo-service-link:hover {
-                    text-decoration: underline;
-                }
-                
-                /* Toggle Switch */
-                .complyo-toggle {
-                    position: relative;
-                    display: inline-block;
-                    width: 48px;
-                    height: 24px;
-                }
-                
-                .complyo-toggle-small {
-                    width: 40px;
-                    height: 20px;
-                }
-                
-                .complyo-toggle-small .complyo-toggle-slider {
-                    height: 20px;
-                }
-                
-                .complyo-toggle-small .complyo-toggle-slider:before {
-                    height: 14px;
-                    width: 14px;
-                    left: 3px;
-                    bottom: 3px;
-                }
-                
-                .complyo-toggle-small input:checked + .complyo-toggle-slider:before {
-                    transform: translateX(20px);
-                }
-                
-                .complyo-toggle input {
-                    opacity: 0;
-                    width: 0;
-                    height: 0;
-                }
-                
-                .complyo-toggle-slider {
-                    position: absolute;
-                    cursor: pointer;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    background-color: #ccc;
-                    transition: 0.3s;
-                    border-radius: 24px;
-                }
-                
-                .complyo-toggle-slider:before {
-                    position: absolute;
-                    content: "";
-                    height: 18px;
-                    width: 18px;
-                    left: 3px;
-                    bottom: 3px;
-                    background-color: white;
-                    transition: 0.3s;
-                    border-radius: 50%;
-                }
-                
-                .complyo-toggle input:checked + .complyo-toggle-slider {
-                    background-color: ${primaryColor};
-                }
-                
-                .complyo-toggle input:checked + .complyo-toggle-slider:before {
-                    transform: translateX(24px);
-                }
-                
-                .complyo-toggle input:disabled + .complyo-toggle-slider {
-                    opacity: 0.5;
-                    cursor: not-allowed;
-                }
-                
-                /* Footer Links */
-                .complyo-footer {
-                    margin-top: 20px;
-                    padding-top: 14px;
-                    border-top: 1px solid rgba(0, 0, 0, 0.08);
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    gap: 16px;
                     flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px 24px;
+                    margin: 18px 0 0;
+                    padding: 14px 0 0;
+                    border-top: 1px solid ${linie};
                 }
-                
+
+                .complyo-footer {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px 20px;
+                    font-size: 13.5px;
+                }
+
                 .complyo-footer a {
                     color: ${leiseColor};
-                    text-decoration: none;
-                    font-size: 14px;
-                    transition: color 0.2s ease;
+                    text-decoration: underline;
+                    text-underline-offset: 3px;
                 }
-                
+
                 .complyo-footer a:hover {
                     color: ${textColor};
-                    text-decoration: underline;
                 }
-                
-                /* Branding */
+
                 .complyo-branding {
-                    margin-top: 16px;
                     display: flex;
                     align-items: center;
-                    justify-content: center;
-                    gap: 7px;
+                    gap: 6px;
                     font-size: 12px;
+                    line-height: 1;
                 }
 
                 .complyo-branding-prefix {
@@ -2488,118 +2270,71 @@
                 .complyo-branding-link {
                     display: inline-flex;
                     align-items: center;
-                    gap: 6px;
                     text-decoration: none;
-                    transition: opacity 0.2s ease;
-                }
-
-                .complyo-branding-link:hover {
-                    opacity: 0.8;
                 }
 
                 .complyo-branding-logo {
+                    display: block;
                     height: 14px;
                     width: auto;
-                    display: inline-block;
-                    vertical-align: middle;
-                    opacity: 0.85;
+                    max-width: 90px;
+                    margin: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
                 }
 
-                .complyo-branding-word {
-                    color: ${textColor};
-                    font-weight: 600;
-                    letter-spacing: -0.1px;
-                    text-transform: lowercase;
-                }
-                
-                /* Responsive */
-                @media (max-width: 768px) {
-                    .complyo-banner-layout {
-                        padding: 24px 20px;
-                    }
-                    
-                    .complyo-box-layout {
-                        padding: 24px 22px;
-                        width: 94%;
-                        max-height: 90vh;
-                    }
-
-                    .complyo-title {
-                        font-size: 20px;
-                        margin-bottom: 14px;
-                    }
-
-                    .complyo-description {
-                        font-size: 14px;
-                        line-height: 1.5;
-                    }
-                    
-                    .complyo-age-notice {
-                        font-size: 13px;
-                        padding: 14px 16px;
-                    }
-                    
-                    .complyo-btn {
-                        padding: 15px 24px;
-                        font-size: 15px;
-                    }
-                    
+                @media (max-width: 860px) {
                     .complyo-main {
-                        flex-direction: column;
-                        gap: 18px;
-                    }
-
-                    .complyo-text {
-                        padding-right: 0;
-                    }
-
-                    .complyo-actions {
-                        flex: 1 1 auto;
-                        gap: 10px;
-                        padding-left: 0;
-                        border-left: none;
-                    }
-
-                    .complyo-footer {
-                        margin-top: 16px;
-                        padding-top: 12px;
-                        font-size: 13px;
-                        gap: 12px;
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 20px;
                     }
                 }
-                
-                @media (max-width: 480px) {
+
+                @media (max-width: 600px) {
+                    .complyo-banner-layout {
+                        padding: 20px 18px 12px;
+                    }
                     .complyo-box-layout {
-                        padding: 28px 24px;
-                        width: 96%;
+                        padding: 22px 20px 14px;
+                        width: calc(100% - 20px);
+                        max-height: 92vh;
                     }
-                    
+                    .complyo-box-layout .complyo-actions {
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 10px;
+                    }
+                    .complyo-box-layout .complyo-btn-link {
+                        grid-column: auto;
+                    }
                     .complyo-title {
-                        font-size: 20px;
+                        font-size: 19px;
                     }
-                    
-                    .complyo-description {
-                        font-size: 13.5px;
+                    .complyo-lesetext,
+                    .complyo-box-layout .complyo-lesetext {
+                        max-height: 30vh;
+                    }
+                    .complyo-fuss {
+                        margin-top: 14px;
+                        padding-top: 12px;
                     }
                 }
-                
-                /* Accessibility */
-                .complyo-cookie-banner:focus-within {
-                    outline: 2px solid ${primaryColor};
-                    outline-offset: 4px;
+
+                @media (prefers-reduced-motion: reduce) {
+                    .complyo-banner-layout,
+                    .complyo-box-layout,
+                    .complyo-backdrop {
+                        transition: none;
+                    }
                 }
-                
-                .complyo-btn:focus {
-                    outline: 2px solid ${primaryColor};
-                    outline-offset: 2px;
-                }
-            `;
+            `);
         }
-        
+
         createBanner() {
             const layout = this.config.layout;
             const isBox = layout === 'box_modal';
-            
+
             // Create container
             const container = document.createElement('div');
             container.className = 'complyo-cookie-banner';
@@ -2607,7 +2342,7 @@
             container.setAttribute('aria-labelledby', 'complyo-banner-title');
             container.setAttribute('aria-describedby', 'complyo-banner-desc');
             container.setAttribute('aria-modal', isBox ? 'true' : 'false');
-            
+
             // Add backdrop for modal
             if (isBox) {
                 const backdrop = document.createElement('div');
@@ -2615,7 +2350,7 @@
                 backdrop.id = 'complyo-backdrop';
                 container.appendChild(backdrop);
             }
-            
+
             // Create banner
             const banner = document.createElement('div');
             banner.className = isBox ? 'complyo-box-layout' : 'complyo-banner-layout';
@@ -2631,77 +2366,71 @@
             else if (isBox) position = 'center';
             banner.classList.add(`complyo-position-${position}`);
             banner.id = 'complyo-banner';
-            
+
             // Content
             const t = this.config.texts;
             const privacyUrl = sanitizeUrl(this.config.privacyPolicyUrl || '/datenschutz');
             const cookiePolicyUrl = sanitizeUrl(this.config.cookiePolicyUrl || '/cookie-richtlinie');
             const imprintUrl = sanitizeUrl(this.config.imprintUrl || '/impressum');
 
+            // Der Einwilligungstext steht in einem eigenen Feld, das scrollt.
+            // tabindex und role: wer die Maus nicht benutzt, kaeme sonst nicht
+            // an die unteren Zeilen.
             banner.innerHTML = `
                 <div class="complyo-content">
                     <div class="complyo-main">
                         <div class="complyo-text">
                             <h2 id="complyo-banner-title" class="complyo-title">${sanitizeText(t.title)}</h2>
-                            <p id="complyo-banner-desc" class="complyo-description">
-                                ${sanitizeText(t.description)}
-                            </p>
-                            <p class="complyo-description">
-                                ${sanitizeText(t.description2)}
-                            </p>
-                            ${t.ageNotice ? `
-                                <div class="complyo-age-notice">
-                                    ${sanitizeText(t.ageNotice)}
-                                </div>
-                            ` : ''}
+                            <div class="complyo-lesetext" tabindex="0" role="region" aria-label="${sanitizeText(this.ui('hinweistext'))}">
+                                <p id="complyo-banner-desc" class="complyo-description">${sanitizeText(t.description)}</p>
+                                ${t.description2 ? `<p class="complyo-description">${sanitizeText(t.description2)}</p>` : ''}
+                                ${t.ageNotice ? `<div class="complyo-age-notice">${sanitizeText(t.ageNotice)}</div>` : ''}
+                            </div>
                         </div>
                         <div class="complyo-actions">
                             <button
+                                type="button"
                                 id="complyo-accept-all"
                                 class="complyo-btn complyo-btn-primary complyo-btn-${sanitizeText(this.config.buttonStyle)}"
                                 aria-label="${sanitizeText(t.acceptAll)}"
-                            >
-                                ${sanitizeText(t.acceptAll)}
-                            </button>
+                            >${sanitizeText(t.acceptAll)}</button>
                             <button
+                                type="button"
                                 id="complyo-reject-all"
                                 class="complyo-btn complyo-btn-secondary complyo-btn-${sanitizeText(this.config.buttonStyle)}"
                                 aria-label="${sanitizeText(t.continueWithout)}"
-                            >
-                                ${sanitizeText(t.continueWithout)}
-                            </button>
+                            >${sanitizeText(t.continueWithout)}</button>
                             <button
+                                type="button"
                                 id="complyo-settings"
-                                class="complyo-btn complyo-btn-link"
+                                class="complyo-btn complyo-btn-link complyo-btn-${sanitizeText(this.config.buttonStyle)}"
                                 aria-label="${sanitizeText(t.settingsLink)}"
-                            >
-                                ${sanitizeText(t.settingsLink)}
-                            </button>
+                            >${sanitizeText(t.settingsLink)}</button>
                         </div>
                     </div>
-                    <div class="complyo-footer">
-                        <a href="${privacyUrl}" target="_blank" rel="noopener">${sanitizeText(t.privacyPolicy)}</a>
-                        <span style="opacity: 0.5;">•</span>
-                        <a href="${cookiePolicyUrl}" target="_blank" rel="noopener">${sanitizeText(t.cookiePolicy)}</a>
-                        <span style="opacity: 0.5;">•</span>
-                        <a href="${imprintUrl}" target="_blank" rel="noopener">${sanitizeText(t.imprint)}</a>
-                    </div>
-                    ${this.config.showBranding ? `
-                        <div class="complyo-branding">
-                            <span class="complyo-branding-prefix">Powered by</span>
-                            <a class="complyo-branding-link" href="https://complyo.de" target="_blank" rel="noopener" aria-label="complyo">
-                                <img class="complyo-branding-logo" src="${this.brandingLogoUrl()}" alt="complyo" height="14" loading="lazy" decoding="async" />
-                            </a>
+                    <div class="complyo-fuss">
+                        <div class="complyo-footer">
+                            <a href="${privacyUrl}" target="_blank" rel="noopener">${sanitizeText(t.privacyPolicy)}</a>
+                            <a href="${cookiePolicyUrl}" target="_blank" rel="noopener">${sanitizeText(t.cookiePolicy)}</a>
+                            <a href="${imprintUrl}" target="_blank" rel="noopener">${sanitizeText(t.imprint)}</a>
                         </div>
-                    ` : ''}
+                        ${this.config.showBranding ? `
+                            <div class="complyo-branding">
+                                <span class="complyo-branding-prefix">Powered by</span>
+                                <a class="complyo-branding-link" href="https://complyo.de" target="_blank" rel="noopener" aria-label="complyo">
+                                    <img class="complyo-branding-logo" src="${this.brandingLogoUrl()}" alt="complyo" height="14" loading="lazy" decoding="async" />
+                                </a>
+                            </div>
+                        ` : ''}
+                    </div>
                 </div>
             `;
-            
+
             container.appendChild(banner);
-            
+
             return container;
         }
-        
+
         bindEvents(banner) {
             // Accept all
             const acceptBtn = banner.querySelector('#complyo-accept-all');
@@ -2766,10 +2495,18 @@
         }
         
         openSettings() {
+            // Ein zweiter Klick (Fussleistenlink, schwebender Knopf) oeffnet kein
+            // zweites Fenster ueber dem ersten.
+            if (document.getElementById('complyo-settings-modal')) return;
             this.settingsOpen = true;
+            this._fokusVorEinstellungen = document.activeElement;
+            // Solange die Einstellungen offen sind, tritt der Banner zurueck.
+            // "Zurueck" bringt ihn wieder.
+            const banner = document.querySelector('.complyo-cookie-banner');
+            if (banner) banner.classList.add('complyo-pausiert');
             this.renderSettingsModal();
         }
-        
+
         saveCustom(selections) {
             console.log('[Complyo] saveCustom called with:', selections);
             const consent = {
@@ -2783,21 +2520,22 @@
             };
 
             console.log('[Complyo] Saving consent:', consent);
-            
+
             // Track A/B test result
             if (this.abTest) {
                 this.trackABTestResult('accept_partial');
             }
-            
+
             this.saveConsent(consent);
             this.closeSettings();
             this.hideBanner();
         }
-        
+
         hideBanner() {
             const banner = document.querySelector('.complyo-cookie-banner');
             if (banner) {
                 banner.classList.remove('complyo-show');
+                banner.querySelectorAll('.complyo-show').forEach((el) => el.classList.remove('complyo-show'));
                 setTimeout(() => {
                     banner.remove();
                     // Zeige Floating Button nach Banner-Schließung
@@ -2805,31 +2543,46 @@
                 }, 300);
             }
         }
-        
+
         closeSettings() {
             const modal = document.getElementById('complyo-settings-modal');
             const backdrop = document.getElementById('complyo-settings-backdrop');
-            
+
             if (modal) {
-                modal.style.opacity = '0';
-                modal.style.transform = 'translate(-50%, -50%) scale(0.95)';
-                setTimeout(() => modal.remove(), 300);
+                modal.classList.remove('cps-show');
+                // Die Kennung sofort freigeben: wer gleich wieder oeffnet, bekommt
+                // ein neues Fenster und nicht das, das gerade ausblendet.
+                modal.removeAttribute('id');
+                setTimeout(() => modal.remove(), 200);
             }
-            
+
             if (backdrop) {
-                backdrop.style.opacity = '0';
-                setTimeout(() => backdrop.remove(), 300);
+                backdrop.classList.remove('cps-show');
+                backdrop.removeAttribute('id');
+                setTimeout(() => backdrop.remove(), 200);
             }
-            
+
+            if (this._einstellungenTaste) {
+                document.removeEventListener('keydown', this._einstellungenTaste, true);
+                this._einstellungenTaste = null;
+            }
+
+            // Der Banner kommt zurueck, falls er noch auf eine Entscheidung wartet.
+            const banner = document.querySelector('.complyo-cookie-banner');
+            if (banner) banner.classList.remove('complyo-pausiert');
+
+            const zurueck = this._fokusVorEinstellungen;
+            this._fokusVorEinstellungen = null;
+            if (this.settingsOpen && zurueck && document.contains(zurueck) && typeof zurueck.focus === 'function') {
+                try { zurueck.focus(); } catch (e) { /* Fokus ist Komfort, kein Muss */ }
+            }
+
             this.settingsOpen = false;
         }
-        
+
         renderSettingsModal() {
-            const { primaryColor, accentColor, bgColor, textColor } = this.config;
-            this.activeSettingsTab = 'service-groups';
             this.selectedServices = this.selectedServices || {};
-            this.expandedItems = {};
-            
+
             // Initialize selections from existing consent or default
             if (this.consent) {
                 this.categorySelections = {
@@ -2848,16 +2601,15 @@
                     thirdCountry: false
                 };
             }
-            
-            // Inject Borlabs-style CSS
+
             this.injectSettingsStyles();
-            
+
             // Create backdrop
             const backdrop = document.createElement('div');
             backdrop.id = 'complyo-settings-backdrop';
             backdrop.className = 'cps-backdrop';
             document.body.appendChild(backdrop);
-            
+
             // Create modal
             const modal = document.createElement('div');
             modal.id = 'complyo-settings-modal';
@@ -2865,514 +2617,743 @@
             modal.setAttribute('role', 'dialog');
             modal.setAttribute('aria-labelledby', 'complyo-settings-title');
             modal.setAttribute('aria-modal', 'true');
-            
+            modal.setAttribute('tabindex', '-1');
+
             modal.innerHTML = this.renderSettingsHTML();
             document.body.appendChild(modal);
             this.bindeLogo(modal);
-            
+
             // Animate in
             requestAnimationFrame(() => {
                 backdrop.classList.add('cps-show');
                 modal.classList.add('cps-show');
             });
-            
+
             // Bind all events
             this.bindSettingsEvents(modal, backdrop);
+
+            try { modal.focus({ preventScroll: true }); } catch (e) { /* aeltere Browser */ }
         }
-        
+
         injectSettingsStyles() {
             if (document.getElementById('complyo-settings-styles')) return;
-            
-            const { primaryColor, accentColor } = this.config;
 
-            // Schrift AUF der Markenfarbe (Reiter, Speichern, Alle
-            // akzeptieren) und Markenfarbe ALS Schrift auf Weiss (die
-            // Aufklapp-Knoepfe der Kategorien). Beides wurde bis zum
-            // 18.09.2026 fest verdrahtet: weiss auf #25bac8 und #25bac8 auf
-            // weiss ergeben je 2,34:1, noetig sind 4,5:1. Der Banner rechnet
-            // seit dem 09.09. richtig, sein Einstellungsdialog nicht - er
-            // wurde nie aufgeklappt gemessen.
-            const aufMarke = this.constructor.lesbareSchrift(primaryColor);
-            const markeAufWeiss = this.constructor.lesbareMarkenschrift(primaryColor, '#ffffff');
+            // Jede Farbe ist gegen den Grund des Fensters gerechnet, nicht
+            // geraten: Schrift AUF der Markenfarbe (Knoepfe, Schalter) und
+            // Markenfarbe ALS Schrift (aktiver Reiter, Links). Bis zum 18.09.2026
+            // stand beides fest verdrahtet im Stil (weiss auf #25bac8 = 2,34:1).
+            const { bgColor, textColor, primaryColor, primaryTextColor, primaryRand,
+                    linkColor, leiseColor, linie, flaeche, spur } = this.palette();
 
             const style = document.createElement('style');
             style.id = 'complyo-settings-styles';
-            style.textContent = `
-                /* Complyo Settings Modal - Borlabs Style */
+            style.textContent = this.constructor.hart(`
+                /* Complyo Einstellungsfenster v${VERSION} */
                 .cps-backdrop {
+                    display: block;
                     position: fixed;
-                    inset: 0;
-                    background: rgba(0, 0, 0, 0.5);
-                    /* MUSS über dem Banner liegen (Box-Layout = 1000000), sonst
-                       erscheinen die Detail-Einstellungen HINTER dem Banner. */
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(17, 20, 24, 0.55);
+                    /* MUSS ueber dem Banner liegen (Box-Layout = 1000000). */
                     z-index: 2147483646;
                     opacity: 0;
-                    transition: opacity 0.3s ease;
+                    transition: opacity 0.2s ease;
                 }
-                .cps-backdrop.cps-show { opacity: 1; }
-                
+                .cps-backdrop.cps-show {
+                    opacity: 1;
+                }
+
                 .cps-modal {
                     position: fixed;
                     top: 50%;
                     left: 50%;
-                    transform: translate(-50%, -50%) scale(0.95);
-                    background: #fff;
-                    border-radius: 0;
-                    width: 95%;
-                    max-width: 900px;
-                    max-height: 90vh;
+                    transform: translate(-50%, -49%);
                     display: flex;
                     flex-direction: column;
-                    /* über Banner (1000000) UND eigenem Backdrop (…646) */
+                    width: calc(100% - 32px);
+                    max-width: 720px;
+                    max-height: min(90vh, 780px);
+                    margin: 0;
+                    padding: 0;
+                    overflow: hidden;
+                    /* ueber Banner (1000000) UND eigenem Hintergrund */
                     z-index: 2147483647;
+                    background: ${bgColor};
+                    color: ${textColor};
+                    border: 1px solid ${linie};
+                    border-radius: var(--complyo-radius-card, 12px);
+                    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.3);
+                    font-family: var(--complyo-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+                    font-size: 15px;
+                    line-height: 1.55;
+                    text-align: left;
                     opacity: 0;
-                    transition: all 0.3s ease;
-                    font-family: var(--complyo-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-                    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
-                    border: 1px solid #e5e7eb;
+                    transition: opacity 0.2s ease, transform 0.2s ease;
+                    outline: none;
+                    -webkit-font-smoothing: antialiased;
                 }
                 .cps-modal.cps-show {
                     opacity: 1;
-                    transform: translate(-50%, -50%) scale(1);
+                    transform: translate(-50%, -50%);
                 }
-                
-                /* Header */
+
+                /* Alles im Fenster beginnt beim Standard des Browsers, nicht bei
+                   den Regeln der Kundenseite. */
+                .cps-modal * {
+                    all: revert;
+                    box-sizing: border-box;
+                    font-family: inherit;
+                }
+
+                /* Kopf */
                 .cps-header {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 20px 24px;
-                    border-bottom: 1px solid #e5e7eb;
-                    background: #fff;
+                    gap: 16px;
+                    flex: 0 0 auto;
+                    padding: 22px 28px 18px;
                 }
                 .cps-header-left {
                     display: flex;
                     align-items: center;
-                    gap: 12px;
+                    gap: 14px;
+                    min-width: 0;
                 }
                 .cps-logo {
-                    width: 36px;
-                    height: 36px;
-                    background: ${primaryColor};
-                    border-radius: 50%;
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    color: white;
-                    font-weight: bold;
-                    font-size: 16px;
+                    flex: 0 0 auto;
+                    width: 34px;
+                    height: 34px;
+                    background: ${primaryColor};
+                    color: ${primaryTextColor};
+                    border: 1px solid ${primaryRand};
+                    border-radius: 50%;
+                    font-weight: 700;
+                    font-size: 15px;
+                    line-height: 1;
                 }
-                /* Logo der Website statt des Buchstabens. !important, weil Themes
-                   Bilder gern global umstellen (img { width: 100% } u. ae.). */
+                /* Logo der Website statt des Buchstabens. */
                 .cps-logo-bild {
                     display: inline-flex;
                     align-items: center;
                     flex: 0 0 auto;
-                    height: 36px;
-                    max-width: 160px;
-                    box-sizing: border-box;
+                    height: 34px;
+                    max-width: 150px;
                 }
                 .cps-logo-bild img {
-                    display: block !important;
-                    width: auto !important;
-                    height: auto !important;
-                    max-width: 160px !important;
-                    max-height: 36px !important;
-                    margin: 0 !important;
-                    padding: 0 !important;
-                    border: 0 !important;
-                    border-radius: 0 !important;
-                    box-shadow: none !important;
+                    display: block;
+                    width: auto;
+                    height: auto;
+                    max-width: 150px;
+                    max-height: 34px;
+                    margin: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
                     object-fit: contain;
                 }
                 /* Fuer dunklen Grund gezeichnetes (helles) Logo: dunkle Unterlage,
-                   sonst waere es auf dem weissen Fenster unsichtbar. */
+                   sonst waere es auf einem hellen Fenster unsichtbar. */
                 .cps-logo-bild--dunkel {
                     background: #111827;
                     border-radius: 8px;
                     padding: 5px 9px;
                 }
                 .cps-logo-bild--dunkel img {
-                    max-height: 26px !important;
-                    max-width: 142px !important;
+                    max-height: 24px;
+                    max-width: 132px;
                 }
                 .cps-title {
-                    font-size: 18px;
-                    font-weight: 600;
-                    color: #1f2937;
+                    display: block;
                     margin: 0;
+                    padding: 0;
+                    font-size: 20px;
+                    font-weight: 700;
+                    line-height: 1.25;
+                    letter-spacing: -0.01em;
+                    color: ${textColor};
                 }
-                .cps-header-links {
-                    display: flex;
-                    gap: 16px;
-                }
-                .cps-header-links a {
-                    color: #6b7280;
-                    text-decoration: none;
-                    font-size: 13px;
-                }
-                .cps-header-links a:hover {
-                    color: ${primaryColor};
-                }
-                
-                /* Description */
-                .cps-description {
-                    padding: 16px 24px;
-                    background: #f9fafb;
-                    border-bottom: 1px solid #e5e7eb;
-                    font-size: 13px;
-                    color: #6b7280;
-                    line-height: 1.6;
-                    white-space: pre-line;
-                    max-height: 200px;
-                    overflow-y: auto;
-                }
-                
-                /* Tabs */
+
+                /* Reiter: eine Kategorie je Reiter */
                 .cps-tabs {
                     display: flex;
-                    border-bottom: 1px solid #e5e7eb;
-                    background: #fff;
+                    flex: 0 0 auto;
+                    gap: 4px;
+                    margin: 0;
+                    padding: 0 20px;
+                    border-top: 1px solid ${linie};
+                    border-bottom: 1px solid ${linie};
+                    overflow-x: auto;
+                    scrollbar-width: none;
+                }
+                .cps-tabs::-webkit-scrollbar {
+                    display: none;
                 }
                 .cps-tab {
-                    flex: 1;
-                    padding: 14px 16px;
+                    display: block;
+                    flex: 0 0 auto;
+                    position: relative;
+                    margin: 0;
+                    padding: 15px 12px;
                     background: transparent;
-                    border: none;
-                    font-size: 13px;
-                    font-weight: 500;
-                    color: #6b7280;
+                    color: ${leiseColor};
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                    font-size: 15px;
+                    font-weight: 600;
+                    line-height: 1.3;
+                    letter-spacing: 0;
+                    text-transform: none;
+                    text-shadow: none;
+                    white-space: nowrap;
                     cursor: pointer;
-                    transition: all 0.2s;
-                    border-bottom: 3px solid transparent;
-                    text-align: center;
+                    -webkit-appearance: none;
+                    appearance: none;
+                }
+                .cps-tab::after {
+                    content: "";
+                    position: absolute;
+                    left: 12px;
+                    right: 12px;
+                    bottom: -1px;
+                    height: 3px;
+                    background: transparent;
+                    border-radius: 3px 3px 0 0;
                 }
                 .cps-tab:hover {
-                    background: #f9fafb;
-                    color: #374151;
+                    color: ${textColor};
                 }
                 .cps-tab.cps-active {
-                    background: ${primaryColor};
-                    color: ${aufMarke};
-                    border-bottom-color: ${primaryColor};
+                    color: ${linkColor};
                 }
-                
-                /* Tab Content */
+                .cps-tab.cps-active::after {
+                    background: ${linkColor};
+                }
+
+                /* Inhalt */
                 .cps-content {
-                    flex: 1;
+                    display: block;
+                    flex: 1 1 auto;
+                    min-height: 0;
                     overflow-y: auto;
-                    max-height: calc(90vh - 280px);
-                    background: #fff;
+                    padding: 20px 28px 8px;
+                    scrollbar-width: thin;
+                    scrollbar-color: ${linie} transparent;
+                }
+                .cps-intro {
+                    display: block;
+                    margin: 0;
+                    padding: 0 0 18px;
+                    border-bottom: 1px solid ${linie};
+                    font-size: 14.5px;
+                    line-height: 1.6;
+                    color: ${leiseColor};
                 }
                 .cps-tab-panel {
                     display: none;
-                    padding: 0;
                 }
                 .cps-tab-panel.cps-active {
                     display: block;
                 }
-                
-                /* Actions Bar (Alle auswählen/abwählen) */
-                .cps-actions-bar {
+
+                /* Kategorie: Name, Erklaerung, Schalter */
+                .cps-kategorie {
                     display: flex;
-                    justify-content: flex-end;
-                    gap: 8px;
-                    padding: 12px 24px;
-                    border-bottom: 1px solid #e5e7eb;
-                    background: #f9fafb;
+                    align-items: flex-start;
+                    justify-content: space-between;
+                    gap: 24px;
+                    padding: 18px 0;
                 }
-                .cps-action-btn {
-                    padding: 6px 12px;
-                    font-size: 12px;
-                    border: 1px solid #d1d5db;
-                    background: #fff;
-                    color: #374151;
-                    border-radius: 4px;
-                    cursor: pointer;
-                    display: flex;
-                    align-items: center;
-                    gap: 4px;
+                .cps-kategorie-text {
+                    display: block;
+                    min-width: 0;
                 }
-                .cps-action-btn:hover {
-                    background: #f3f4f6;
+                .cps-item-title {
+                    display: block;
+                    margin: 0 0 4px;
+                    padding: 0;
+                    font-size: 16px;
+                    font-weight: 700;
+                    line-height: 1.3;
+                    letter-spacing: 0;
+                    text-transform: none;
+                    color: ${textColor};
                 }
-                
-                /* Search Bar */
-                .cps-search-bar {
+                .cps-item-desc {
+                    display: block;
+                    margin: 0;
+                    padding: 0;
+                    font-size: 14.5px;
+                    line-height: 1.6;
+                    color: ${leiseColor};
+                }
+
+                /* Dienst: aufklappbare Zeile mit eigenem Schalter */
+                .cps-dienst {
+                    display: block;
+                    border-top: 1px solid ${linie};
+                }
+                .cps-dienst-kopf {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 12px 24px;
-                    border-bottom: 1px solid #e5e7eb;
-                    background: #fff;
-                }
-                .cps-search-input {
-                    flex: 1;
-                    max-width: 400px;
-                    padding: 8px 12px;
-                    border: 1px solid #d1d5db;
-                    border-radius: 4px;
-                    font-size: 13px;
-                    outline: none;
-                }
-                .cps-search-input:focus {
-                    border-color: ${primaryColor};
-                }
-                .cps-search-count {
-                    font-size: 13px;
-                    color: #6b7280;
-                }
-                
-                /* Category/Service Item */
-                .cps-item {
-                    border-bottom: 1px solid #e5e7eb;
-                }
-                .cps-item:last-child {
-                    border-bottom: none;
-                }
-                .cps-thirdcountry-item {
-                    background: #fff7ed;
-                    border-left: 3px solid #f59e0b;
-                }
-                .cps-thirdcountry-item .cps-item-title::before {
-                    content: "🌍 ";
-                }
-                .cps-item-header {
-                    display: flex;
-                    align-items: flex-start;
-                    padding: 16px 24px;
-                    gap: 12px;
-                }
-                .cps-item-checkbox {
-                    margin-top: 2px;
-                }
-                .cps-item-checkbox input[type="checkbox"] {
-                    width: 18px;
-                    height: 18px;
-                    accent-color: ${primaryColor};
-                    cursor: pointer;
-                }
-                .cps-item-content {
-                    flex: 1;
-                }
-                .cps-item-title {
-                    font-size: 14px;
-                    font-weight: 600;
-                    color: #1f2937;
-                    margin: 0 0 4px 0;
-                }
-                .cps-item-desc {
-                    font-size: 13px;
-                    color: #6b7280;
-                    line-height: 1.5;
-                    margin: 0;
-                }
-                .cps-item-actions {
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
+                    gap: 16px;
                 }
                 .cps-expand-btn {
-                    background: none;
-                    border: none;
-                    color: ${markeAufWeiss};
-                    font-size: 12px;
-                    cursor: pointer;
                     display: flex;
                     align-items: center;
-                    gap: 4px;
-                    white-space: nowrap;
-                }
-                .cps-expand-btn:hover {
-                    text-decoration: underline;
-                }
-                
-                /* Toggle Switch */
-                .cps-toggle {
-                    position: relative;
-                    width: 48px;
-                    height: 26px;
-                    flex-shrink: 0;
-                }
-                .cps-toggle input {
-                    opacity: 0;
-                    width: 0;
-                    height: 0;
-                }
-                .cps-toggle-slider {
-                    position: absolute;
+                    flex: 1 1 auto;
+                    gap: 12px;
+                    min-width: 0;
+                    min-height: 52px;
+                    margin: 0;
+                    padding: 12px 0;
+                    background: transparent;
+                    color: ${textColor};
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                    font-size: 15px;
+                    font-weight: 600;
+                    line-height: 1.3;
+                    letter-spacing: 0;
+                    text-align: left;
+                    text-transform: none;
+                    text-shadow: none;
+                    white-space: normal;
                     cursor: pointer;
-                    inset: 0;
-                    background: #d1d5db;
-                    border-radius: 26px;
-                    transition: 0.3s;
+                    -webkit-appearance: none;
+                    appearance: none;
                 }
-                .cps-toggle-slider:before {
-                    position: absolute;
-                    content: "";
-                    height: 20px;
-                    width: 20px;
-                    left: 3px;
-                    bottom: 3px;
-                    background: white;
-                    border-radius: 50%;
-                    transition: 0.3s;
-                    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                /* Pfeil aus zwei Kanten statt als SVG: der Pfad eines SVG ist in
+                   Chromium eine CSS-Eigenschaft und fiele dem Zuruecksetzen oben
+                   zum Opfer. */
+                .cps-pfeil {
+                    display: block;
+                    flex: 0 0 auto;
+                    width: 8px;
+                    height: 8px;
+                    margin: 0 4px 0 2px;
+                    border: 0 solid ${leiseColor};
+                    border-top-width: 2px;
+                    border-right-width: 2px;
+                    transform: rotate(45deg);
+                    transition: transform 0.15s ease;
                 }
-                .cps-toggle input:checked + .cps-toggle-slider {
-                    background: ${primaryColor};
+                .cps-expand-btn[aria-expanded="true"] .cps-pfeil {
+                    transform: rotate(135deg);
                 }
-                .cps-toggle input:checked + .cps-toggle-slider:before {
-                    transform: translateX(22px);
+                .cps-dienst-name {
+                    display: block;
+                    min-width: 0;
+                    overflow-wrap: anywhere;
                 }
-                .cps-toggle input:disabled + .cps-toggle-slider {
-                    opacity: 0.6;
-                    cursor: not-allowed;
-                }
-                
-                /* Expanded Details */
+
                 .cps-item-details {
                     display: none;
-                    padding: 0 24px 16px 54px;
-                    background: #f9fafb;
+                    margin: 0;
+                    padding: 2px 0 18px 28px;
                 }
                 .cps-item-details.cps-expanded {
                     display: block;
                 }
-                .cps-details-section {
-                    margin-bottom: 12px;
-                }
-                .cps-details-title {
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: #374151;
-                    margin-bottom: 8px;
-                }
                 .cps-details-row {
-                    display: flex;
+                    display: grid;
+                    grid-template-columns: 170px minmax(0, 1fr);
+                    gap: 4px 20px;
+                    margin: 0;
                     padding: 6px 0;
-                    font-size: 12px;
-                    border-bottom: 1px solid #e5e7eb;
+                    font-size: 14.5px;
+                    line-height: 1.55;
                 }
-                .cps-details-row:last-child {
-                    border-bottom: none;
+                .cps-details-row--link {
+                    grid-template-columns: minmax(0, 1fr);
+                    padding-top: 10px;
                 }
                 .cps-details-label {
-                    width: 180px;
-                    color: #6b7280;
-                    flex-shrink: 0;
+                    display: block;
+                    margin: 0;
+                    padding: 0;
+                    font-weight: 600;
+                    color: ${leiseColor};
                 }
                 .cps-details-value {
-                    color: #1f2937;
-                    word-break: break-word;
+                    display: block;
+                    margin: 0;
+                    padding: 0;
+                    color: ${textColor};
+                    overflow-wrap: anywhere;
                 }
-                .cps-details-value a {
-                    color: ${primaryColor};
-                    text-decoration: none;
-                }
-                .cps-details-value a:hover {
+                .cps-details-value a,
+                .cps-item-desc a {
+                    color: ${linkColor};
                     text-decoration: underline;
+                    text-underline-offset: 3px;
                 }
-                
-                /* History Tab */
-                .cps-history-table {
-                    width: 100%;
-                    border-collapse: collapse;
+                .cps-code {
+                    display: inline-block;
+                    margin: 0 4px 4px 0;
+                    padding: 1px 7px;
+                    background: ${flaeche};
+                    color: ${textColor};
+                    border: 0;
+                    border-radius: 4px;
+                    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
                     font-size: 13px;
+                    line-height: 1.6;
                 }
-                .cps-history-table th {
+
+                .cps-ungeprueft {
+                    display: block;
+                    border-top: 1px solid ${linie};
+                    padding: 16px 0 8px;
+                }
+                .cps-details-title {
+                    display: block;
+                    margin: 0 0 6px;
+                    padding: 0;
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    color: ${textColor};
+                }
+                .cps-leer {
+                    display: block;
+                    margin: 0;
+                    padding: 16px 0;
+                    border-top: 1px solid ${linie};
+                    font-size: 14.5px;
+                    color: ${leiseColor};
+                }
+
+                /* Schalter */
+                .cps-toggle {
+                    display: inline-block;
+                    flex: 0 0 auto;
+                    position: relative;
+                    width: 52px;
+                    height: 30px;
+                    margin: 0;
+                    padding: 0;
+                    cursor: pointer;
+                }
+                .cps-toggle--klein {
+                    width: 44px;
+                    height: 26px;
+                }
+                .cps-toggle input {
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    margin: 0;
+                    padding: 0;
+                    border: 0;
+                    opacity: 0;
+                    cursor: pointer;
+                    z-index: 1;
+                    -webkit-appearance: none;
+                    appearance: none;
+                }
+                .cps-toggle-slider {
+                    display: block;
+                    position: absolute;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: ${spur};
+                    border: 1px solid ${spur};
+                    border-radius: 100px;
+                    transition: background-color 0.15s ease, border-color 0.15s ease;
+                }
+                .cps-toggle-slider::before {
+                    content: "";
+                    position: absolute;
+                    top: 3px;
+                    left: 3px;
+                    width: 22px;
+                    height: 22px;
+                    background: ${bgColor};
+                    border-radius: 50%;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+                    transition: transform 0.15s ease, background-color 0.15s ease;
+                }
+                .cps-toggle--klein .cps-toggle-slider::before {
+                    width: 18px;
+                    height: 18px;
+                }
+                .cps-toggle input:checked + .cps-toggle-slider {
                     background: ${primaryColor};
-                    color: white;
-                    padding: 12px 16px;
-                    text-align: left;
-                    font-weight: 500;
+                    border-color: ${primaryRand === 'transparent' ? primaryColor : primaryRand};
                 }
-                .cps-history-table td {
-                    padding: 12px 16px;
-                    border-bottom: 1px solid #e5e7eb;
-                    vertical-align: top;
+                .cps-toggle input:checked + .cps-toggle-slider::before {
+                    background: ${primaryTextColor};
+                    transform: translateX(22px);
                 }
-                .cps-uid {
-                    padding: 16px 24px;
-                    font-size: 12px;
-                    color: #6b7280;
-                    border-top: 1px solid #e5e7eb;
+                .cps-toggle--klein input:checked + .cps-toggle-slider::before {
+                    transform: translateX(18px);
                 }
-                
-                /* Footer */
-                .cps-footer {
+                .cps-toggle input:disabled {
+                    cursor: not-allowed;
+                }
+                .cps-toggle input:disabled + .cps-toggle-slider {
+                    opacity: 0.6;
+                }
+
+                /* Drittland-Einwilligung: steht fest ueber den Knoepfen */
+                .cps-drittland {
+                    display: block;
+                    flex: 0 0 auto;
+                    margin: 0;
+                    padding: 12px 28px;
+                    border-top: 1px solid ${linie};
+                    background: ${flaeche};
+                }
+                .cps-drittland-kopf {
                     display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 16px;
+                }
+                .cps-drittland .cps-expand-btn {
+                    min-height: 32px;
+                    padding: 4px 0;
+                    font-size: 14.5px;
+                }
+                .cps-drittland .cps-item-details {
+                    padding: 6px 68px 6px 28px;
+                }
+
+                /* Fuss: drei gleich grosse Knoepfe, darunter Zurueck und Links */
+                .cps-footer {
+                    display: block;
+                    flex: 0 0 auto;
+                    margin: 0;
+                    padding: 18px 28px 16px;
+                    border-top: 1px solid ${linie};
+                }
+                .cps-knoepfe {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
                     gap: 12px;
-                    padding: 16px 24px;
-                    border-top: 1px solid #e5e7eb;
-                    background: #fff;
                 }
                 .cps-footer-btn {
-                    flex: 1;
-                    padding: 14px 20px;
-                    font-size: 14px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100%;
+                    min-height: 48px;
+                    margin: 0;
+                    padding: 10px 14px;
+                    background: ${primaryColor};
+                    color: ${primaryTextColor};
+                    border: 1px solid ${primaryRand};
+                    border-radius: var(--complyo-radius-btn, 10px);
+                    box-shadow: none;
+                    font-size: 15px;
                     font-weight: 600;
-                    border: none;
-                    border-radius: 0;
+                    line-height: 1.25;
+                    letter-spacing: 0;
+                    text-align: center;
+                    text-transform: none;
+                    text-shadow: none;
+                    white-space: normal;
+                    overflow-wrap: break-word;
+                    hyphens: manual;
                     cursor: pointer;
-                    transition: all 0.2s;
+                    transition: filter 0.15s ease;
+                    -webkit-appearance: none;
+                    appearance: none;
                 }
-                .cps-btn-save {
-                    background: ${primaryColor};
-                    color: ${aufMarke};
+                .cps-footer-btn:hover {
+                    filter: brightness(0.93);
                 }
-                .cps-btn-save:hover {
-                    background: ${accentColor};
+                .cps-fusszeile {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px 20px;
+                    margin: 14px 0 0;
+                    font-size: 13.5px;
                 }
-                .cps-btn-accept {
-                    background: ${primaryColor};
-                    color: ${aufMarke};
+                .cps-zurueck {
+                    display: inline-block;
+                    margin: 0;
+                    padding: 4px 0;
+                    background: transparent;
+                    color: ${textColor};
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    line-height: 1.3;
+                    letter-spacing: 0;
+                    text-transform: none;
+                    text-decoration: underline;
+                    text-underline-offset: 3px;
+                    cursor: pointer;
+                    -webkit-appearance: none;
+                    appearance: none;
                 }
-                .cps-btn-accept:hover {
-                    background: ${accentColor};
+                .cps-links {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 6px 20px;
                 }
-                .cps-btn-reject {
-                    background: #6b7280;
-                    color: white;
+                .cps-links a {
+                    color: ${leiseColor};
+                    text-decoration: underline;
+                    text-underline-offset: 3px;
                 }
-                .cps-btn-reject:hover {
-                    background: #4b5563;
+                .cps-links a:hover {
+                    color: ${textColor};
                 }
-                
-                /* Responsive */
-                @media (max-width: 640px) {
+                .cps-marke {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 12px;
+                    line-height: 1;
+                    color: ${leiseColor};
+                }
+                .cps-marke a {
+                    display: inline-flex;
+                    align-items: center;
+                    text-decoration: none;
+                }
+                .cps-marke img {
+                    display: block;
+                    height: 13px;
+                    width: auto;
+                    max-width: 84px;
+                    margin: 0;
+                    padding: 0;
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                }
+
+                /* Verlauf */
+                .cps-uid {
+                    display: block;
+                    margin: 10px 0 0;
+                    padding: 0;
+                    font-size: 12.5px;
+                    color: ${leiseColor};
+                    overflow-wrap: anywhere;
+                }
+
+                /* Fokus sichtbar, auch wenn die Kundenseite ihn global entfernt */
+                .cps-tab:focus-visible,
+                .cps-expand-btn:focus-visible,
+                .cps-footer-btn:focus-visible,
+                .cps-zurueck:focus-visible,
+                .cps-links a:focus-visible,
+                .cps-marke a:focus-visible,
+                .cps-details-value a:focus-visible,
+                .cps-content:focus-visible {
+                    outline: 2px solid ${linkColor};
+                    outline-offset: 2px;
+                }
+                .cps-tab:focus-visible {
+                    outline-offset: -3px;
+                }
+                .cps-toggle input:focus-visible + .cps-toggle-slider {
+                    outline: 2px solid ${linkColor};
+                    outline-offset: 2px;
+                }
+
+                @media (max-width: 600px) {
                     .cps-modal {
-                        width: 100%;
-                        height: 100%;
-                        max-height: 100%;
-                        border-radius: 0;
+                        width: calc(100% - 16px);
+                        max-height: 94vh;
+                    }
+                    .cps-header {
+                        padding: 18px 18px 14px;
+                    }
+                    .cps-title {
+                        font-size: 18px;
                     }
                     .cps-tabs {
-                        flex-wrap: wrap;
+                        padding: 0 10px;
                     }
                     .cps-tab {
-                        flex: 1 1 50%;
+                        padding: 13px 10px;
+                        font-size: 14.5px;
+                    }
+                    .cps-content {
+                        padding: 16px 18px 6px;
+                    }
+                    .cps-details-row {
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 0;
+                    }
+                    .cps-item-details {
+                        padding-left: 0;
+                    }
+                    .cps-drittland {
+                        padding: 10px 18px;
+                    }
+                    .cps-drittland .cps-item-details {
+                        padding: 6px 0;
                     }
                     .cps-footer {
-                        flex-direction: column;
+                        padding: 14px 18px 12px;
                     }
-                    .cps-header-links {
-                        display: none;
+                    /* Annehmen und Ablehnen nebeneinander und gleich gross,
+                       Speichern darunter: so bleibt auf dem Handy Platz fuer
+                       die Dienste. */
+                    .cps-knoepfe {
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                        gap: 8px;
+                    }
+                    .cps-btn-save {
+                        grid-column: 1 / -1;
+                    }
+                    .cps-footer-btn {
+                        min-height: 44px;
+                        padding: 8px 10px;
+                        font-size: 14.5px;
+                    }
+                    .cps-fusszeile {
+                        margin-top: 10px;
                     }
                     .cps-logo-bild {
                         max-width: 110px;
                     }
                     .cps-logo-bild img {
-                        max-width: 110px !important;
+                        max-width: 110px;
                     }
                     .cps-logo-bild--dunkel img {
-                        max-width: 92px !important;
+                        max-width: 92px;
                     }
                 }
-            `;
+
+                @media (prefers-reduced-motion: reduce) {
+                    .cps-modal,
+                    .cps-backdrop,
+                    .cps-pfeil,
+                    .cps-toggle-slider,
+                    .cps-toggle-slider::before {
+                        transition: none;
+                    }
+                }
+            `);
             document.head.appendChild(style);
         }
-        
+
         /**
          * Anfangsbuchstabe der Website fuer den Kreis, wenn es kein Logo gibt
          * oder es nicht laedt. Frueher stand hier fest "C".
@@ -3473,465 +3454,358 @@
             }
         }
 
+        /**
+         * Feste Beschriftungen des Fensters (Reiter, Zeilen der Dienste).
+         * Deutsch fuer deutschsprachige Besucher, sonst Englisch. Die Texte
+         * des Kunden (Titel, Knoepfe, Kategorien) kommen weiter aus
+         * this.config.texts und damit aus der Uebersetzungstabelle.
+         */
+        ui(schluessel) {
+            const de = {
+                hinweistext: 'Hinweise zur Einwilligung',
+                kategorien: 'Kategorien',
+                intro: 'Hier finden Sie eine Übersicht über alle verwendeten Dienste. Sie können Ihre Auswahl jederzeit ändern oder widerrufen.',
+                zulassen: 'zulassen',
+                immerAktiv: 'immer aktiv',
+                zweck: 'Zweck',
+                anbieter: 'Anbieter',
+                cookies: 'Cookies',
+                keineCookies: 'Es werden keine Cookies gesetzt.',
+                speicherdauer: 'Speicherdauer',
+                rechtsgrundlage: 'Rechtsgrundlage',
+                uebertragung: 'Datenübertragung',
+                datenschutz: 'Datenschutzerklärung des Anbieters',
+                keineDienste: 'In dieser Kategorie ist kein Dienst eingetragen.',
+                weitere: 'Weitere Anbieter, die diese Website lädt',
+                weitereText: 'Noch keinem bekannten Dienst zugeordnet; die Zuordnung wird geprüft.',
+                drittland: 'Datenübertragung in Drittländer zulassen',
+                drittlandText: 'Einige Dienste verarbeiten Daten in Ländern außerhalb der EU und des EWR ohne anerkanntes Datenschutzniveau (z. B. USA). Mit dieser gesonderten Einwilligung nach Art. 49 Abs. 1 lit. a DSGVO stimmen Sie dieser Übermittlung ausdrücklich zu. Sie ist freiwillig und jederzeit widerrufbar. Ohne sie bleiben die betroffenen Dienste gesperrt.',
+                verlauf: 'Verlauf',
+                verlaufTitel: 'Ihre Einwilligung',
+                datum: 'Datum',
+                einwilligungen: 'Einwilligungen',
+                nurEssenziell: 'Nur essenzielle Dienste',
+                version: 'Version',
+                kennung: 'Kennung',
+                keineEinwilligung: 'Es ist noch keine Einwilligung gespeichert.',
+                zurueck: 'Zurück',
+                schliessen: 'Schließen'
+            };
+            const en = {
+                hinweistext: 'Consent information',
+                kategorien: 'Categories',
+                intro: 'Here you find an overview of all services in use. You can change or withdraw your choice at any time.',
+                zulassen: 'allow',
+                immerAktiv: 'always active',
+                zweck: 'Purpose',
+                anbieter: 'Provider',
+                cookies: 'Cookies',
+                keineCookies: 'No cookies are set.',
+                speicherdauer: 'Retention',
+                rechtsgrundlage: 'Legal basis',
+                uebertragung: 'Data transfer',
+                datenschutz: 'Privacy policy of the provider',
+                keineDienste: 'No service is listed in this category.',
+                weitere: 'Other providers loaded by this website',
+                weitereText: 'Not yet assigned to a known service; the assignment is being checked.',
+                drittland: 'Allow data transfer to third countries',
+                drittlandText: 'Some services process data in countries outside the EU and the EEA without a recognised level of data protection (e.g. USA). With this separate consent under Art. 49 (1) (a) GDPR you expressly agree to this transfer. It is voluntary and can be withdrawn at any time. Without it the services concerned stay blocked.',
+                verlauf: 'History',
+                verlaufTitel: 'Your consent',
+                datum: 'Date',
+                einwilligungen: 'Consents',
+                nurEssenziell: 'Essential services only',
+                version: 'Version',
+                kennung: 'ID',
+                keineEinwilligung: 'No consent has been stored yet.',
+                zurueck: 'Back',
+                schliessen: 'Close'
+            };
+            const sprache = this.currentLanguage || 'de';
+            const tabelle = sprache === 'de' ? de : en;
+            return tabelle[schluessel] || de[schluessel] || schluessel;
+        }
+
+        /** Die vier Kategorien mit Namen und Erklaerung aus den Texten des Kunden. */
+        kategorien() {
+            const t = this.config.texts || {};
+            return [
+                { key: 'necessary', name: t.necessary || 'Essenziell', desc: t.necessaryDesc || '', required: true },
+                { key: 'functional', name: t.functional || 'Funktional', desc: t.functionalDesc || '' },
+                { key: 'analytics', name: t.analytics || 'Statistiken', desc: t.analyticsDesc || '' },
+                { key: 'marketing', name: t.marketing || 'Marketing', desc: t.marketingDesc || '' }
+            ];
+        }
+
+        /**
+         * Kategorien, die einen Reiter bekommen: Essenziell immer, die anderen
+         * nur, wenn dort ein Dienst steht oder die Seite einen Anbieter laedt,
+         * den der Blocker zurueckhaelt. Ein Reiter ohne Inhalt fragt nach einer
+         * Einwilligung, fuer die es keinen Anlass gibt.
+         */
+        sichtbareKategorien() {
+            return this.kategorien().filter((kat) => {
+                if (kat.required) return true;
+                const dienste = (this.serviceDetails || {})[kat.key] || [];
+                const hosts = (this.ungepruefteHosts || {})[kat.key] || [];
+                return dienste.length > 0 || hosts.length > 0;
+            });
+        }
+
+        /** Verlangt mindestens ein eingetragener Dienst die Drittland-Einwilligung? */
+        brauchtDrittland() {
+            return Object.keys(this.serviceDetails || {}).some((kat) =>
+                (this.serviceDetails[kat] || []).some((s) => s && s.requires_third_country_consent === true));
+        }
+
+        schalterHTML({ id, label, kategorie, dienst, an, gesperrt, klein }) {
+            return `
+                <label class="cps-toggle${klein ? ' cps-toggle--klein' : ''}">
+                    <input type="checkbox" role="switch"
+                           ${id ? `id="${sanitizeText(id)}"` : ''}
+                           aria-label="${sanitizeText(label)}"
+                           data-category="${sanitizeText(kategorie)}"
+                           ${dienst ? `data-service-toggle="${sanitizeText(dienst)}"` : 'data-kategorie-schalter="1"'}
+                           ${an || gesperrt ? 'checked' : ''}
+                           ${gesperrt ? 'disabled' : ''}>
+                    <span class="cps-toggle-slider" aria-hidden="true"></span>
+                </label>
+            `;
+        }
+
+        pfeilHTML() {
+            return '<span class="cps-pfeil" aria-hidden="true"></span>';
+        }
+
+        zeileHTML(label, wertHTML) {
+            return `
+                <div class="cps-details-row">
+                    <dt class="cps-details-label">${sanitizeText(label)}</dt>
+                    <dd class="cps-details-value">${wertHTML}</dd>
+                </div>
+            `;
+        }
+
+        dienstHTML(service, kat, nr) {
+            const schluessel = service.service_key || service.name;
+            const an = this.categorySelections[kat.key] || false;
+            const cookies = (service.cookies || [])
+                .map((c) => (typeof c === 'string' ? c : (c && c.name)) || '')
+                .filter(Boolean);
+            const ohneCookies = /^keine cookies/i.test(service.cookie_lifetime || '');
+            const laender = (service.processing_countries || []).filter(Boolean);
+            // Die Anschrift nennt oft schon die Gesellschaft ("Meta Platforms
+            // Ireland Ltd., 4 Grand Canal Square"). Dann steht der Name sonst
+            // doppelt da.
+            const erstesWort = (v) => String(v || '').trim().split(/[\s,]+/)[0].toLowerCase();
+            const anbieter = service.provider_address && erstesWort(service.provider_address) === erstesWort(service.provider)
+                ? service.provider_address
+                : [service.provider, service.provider_address].filter(Boolean).join(', ');
+            let zeilen = '';
+            if (service.description) zeilen += this.zeileHTML(this.ui('zweck'), sanitizeText(service.description));
+            if (anbieter) zeilen += this.zeileHTML(this.ui('anbieter'), sanitizeText(anbieter));
+            if (cookies.length) {
+                zeilen += this.zeileHTML(this.ui('cookies'),
+                    cookies.map((c) => `<code class="cps-code">${sanitizeText(c)}</code>`).join(''));
+            } else if (ohneCookies) {
+                zeilen += this.zeileHTML(this.ui('cookies'), sanitizeText(this.ui('keineCookies')));
+            }
+            if (service.cookie_lifetime && !ohneCookies) {
+                zeilen += this.zeileHTML(this.ui('speicherdauer'), sanitizeText(service.cookie_lifetime));
+            }
+            if (service.legal_basis) zeilen += this.zeileHTML(this.ui('rechtsgrundlage'), sanitizeText(service.legal_basis));
+            if (laender.length) zeilen += this.zeileHTML(this.ui('uebertragung'), sanitizeText(laender.join(', ')));
+            if (/^https:\/\//i.test(service.privacy_url || '')) {
+                zeilen += `
+                    <div class="cps-details-row cps-details-row--link">
+                        <dd class="cps-details-value"><a href="${sanitizeUrl(service.privacy_url)}" target="_blank" rel="noopener noreferrer">${sanitizeText(this.ui('datenschutz'))}</a></dd>
+                    </div>
+                `;
+            }
+            const ziel = `svc-${sanitizeText(kat.key)}-${nr}`;
+            return `
+                <div class="cps-dienst cps-service-item" data-service="${sanitizeText(schluessel)}" data-category="${sanitizeText(kat.key)}">
+                    <div class="cps-dienst-kopf">
+                        <button type="button" class="cps-expand-btn" data-expand="${ziel}"
+                                aria-expanded="false" aria-controls="details-${ziel}">
+                            ${this.pfeilHTML()}
+                            <span class="cps-dienst-name">${sanitizeText(service.name || schluessel)}</span>
+                        </button>
+                        ${this.schalterHTML({
+                            label: `${service.name || schluessel} ${kat.required ? this.ui('immerAktiv') : this.ui('zulassen')}`,
+                            kategorie: kat.key, dienst: schluessel, an, gesperrt: !!kat.required, klein: true
+                        })}
+                    </div>
+                    <dl class="cps-item-details" id="details-${ziel}">
+                        ${zeilen}
+                    </dl>
+                </div>
+            `;
+        }
+
+        kategorieHTML(kat) {
+            const dienste = (this.serviceDetails || {})[kat.key] || [];
+            const ungeprueft = (this.ungepruefteHosts || {})[kat.key] || [];
+            return `
+                <div class="cps-kategorie" data-category="${sanitizeText(kat.key)}">
+                    <div class="cps-kategorie-text">
+                        <h3 class="cps-item-title">${sanitizeText(kat.name)}</h3>
+                        ${kat.desc ? `<p class="cps-item-desc">${sanitizeText(kat.desc)}</p>` : ''}
+                    </div>
+                    ${this.schalterHTML({
+                        id: `cat-${kat.key}`,
+                        label: `${kat.name} ${kat.required ? this.ui('immerAktiv') : this.ui('zulassen')}`,
+                        kategorie: kat.key, an: this.categorySelections[kat.key] || false, gesperrt: !!kat.required
+                    })}
+                </div>
+                ${dienste.map((s, nr) => this.dienstHTML(s, kat, nr)).join('')}
+                ${dienste.length === 0 && ungeprueft.length === 0
+                    ? `<p class="cps-leer">${sanitizeText(this.ui('keineDienste'))}</p>` : ''}
+                ${ungeprueft.length > 0 ? `
+                    <div class="cps-ungeprueft">
+                        <div class="cps-details-title">${sanitizeText(this.ui('weitere'))} (${ungeprueft.length})</div>
+                        <dl class="cps-ungeprueft-liste">
+                            ${ungeprueft.map((h) => this.zeileHTML(h, sanitizeText(this.ui('weitereText')))).join('')}
+                        </dl>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        drittlandHTML() {
+            if (!this.brauchtDrittland()) return '';
+            return `
+                <div class="cps-drittland cps-thirdcountry-item" data-category="thirdCountry">
+                    <div class="cps-drittland-kopf">
+                        <button type="button" class="cps-expand-btn" data-expand="drittland"
+                                aria-expanded="false" aria-controls="details-drittland">
+                            ${this.pfeilHTML()}
+                            <span class="cps-dienst-name">${sanitizeText(this.ui('drittland'))}</span>
+                        </button>
+                        <label class="cps-toggle cps-toggle--klein">
+                            <input type="checkbox" role="switch" id="cps-third-country"
+                                   aria-label="${sanitizeText(this.ui('drittland'))}"
+                                   data-category="thirdCountry"
+                                   ${this.categorySelections.thirdCountry ? 'checked' : ''}>
+                            <span class="cps-toggle-slider" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                    <div class="cps-item-details" id="details-drittland">
+                        <p class="cps-item-desc">${sanitizeText(this.ui('drittlandText'))}</p>
+                    </div>
+                </div>
+            `;
+        }
+
         renderSettingsHTML() {
+            const t = this.config.texts || {};
             const privacyUrl = sanitizeUrl(this.config.privacyPolicyUrl || '/datenschutz');
             const imprintUrl = sanitizeUrl(this.config.imprintUrl || '/impressum');
-            const descText = sanitizeText(this.config.texts?.description || 'Hier finden Sie eine Übersicht über alle verwendeten Cookies. Sie können Ihre Einwilligung für ganze Kategorien geben oder sich weitere Informationen anzeigen lassen und bestimmte Cookies auswählen.');
+            const kategorien = this.sichtbareKategorien();
+            const mitVerlauf = !!(this.consent && this.consent.timestamp);
+            // Wartet der Banner noch auf eine Entscheidung, fuehrt der Weg zurueck
+            // zu ihm. Sonst (schwebender Knopf, Link im Fuss der Seite) schliesst
+            // derselbe Knopf das Fenster.
+            const zurueck = document.querySelector('.complyo-cookie-banner') ? this.ui('zurueck') : this.ui('schliessen');
+            const reiter = (schluessel, name, aktiv) => `
+                <button type="button" class="cps-tab${aktiv ? ' cps-active' : ''}" role="tab"
+                        id="cps-tab-${sanitizeText(schluessel)}" data-tab="${sanitizeText(schluessel)}"
+                        aria-selected="${aktiv ? 'true' : 'false'}" aria-controls="cps-panel-${sanitizeText(schluessel)}"
+                        tabindex="${aktiv ? '0' : '-1'}">${sanitizeText(name)}</button>`;
+            const feld = (schluessel, inhalt, aktiv) => `
+                <div class="cps-tab-panel${aktiv ? ' cps-active' : ''}" role="tabpanel"
+                     id="cps-panel-${sanitizeText(schluessel)}" data-panel="${sanitizeText(schluessel)}"
+                     aria-labelledby="cps-tab-${sanitizeText(schluessel)}">
+                    ${inhalt}
+                </div>`;
             return `
                 <!-- Header -->
                 <div class="cps-header">
                     <div class="cps-header-left">
                         ${this.logoHTML()}
-                        <h2 class="cps-title" id="complyo-settings-title">${sanitizeText(this.config.texts?.title || 'Privatsphäre-Einstellungen')}</h2>
-                    </div>
-                    <div class="cps-header-links">
-                        <a href="${privacyUrl}" target="_blank">Datenschutzerklärung</a>
-                        <a href="${imprintUrl}" target="_blank">Impressum</a>
+                        <h2 class="cps-title" id="complyo-settings-title">${sanitizeText(t.title || 'Privatsphäre-Einstellungen')}</h2>
                     </div>
                 </div>
-                
+
                 <!-- Description -->
-                <!-- tabindex und role: der Kasten scrollt (max-height 200px)
-                     und enthaelt nur Text. Ohne Fokus kommt niemand, der die
-                     Maus nicht benutzt, an die unteren Zeilen. -->
-                <div class="cps-description" tabindex="0" role="region"
-                     aria-label="Beschreibung der Datenschutzeinstellungen">
-                    ${descText}
+                <div class="cps-tabs" role="tablist" aria-label="${sanitizeText(this.ui('kategorien'))}">
+                    ${kategorien.map((kat, i) => reiter(kat.key, kat.name, i === 0)).join('')}
+                    ${mitVerlauf ? reiter('history', this.ui('verlauf'), false) : ''}
                 </div>
-                
-                <!-- Tabs -->
-                <div class="cps-tabs">
-                    <button class="cps-tab cps-active" data-tab="service-groups">Service-Gruppen</button>
-                    <button class="cps-tab" data-tab="services">Services</button>
-                    <button class="cps-tab" data-tab="providers">Provider</button>
-                    <button class="cps-tab" data-tab="history">Einwilligung-Historie</button>
+
+                <!-- Inhalt: scrollt, deshalb mit der Tastatur erreichbar -->
+                <div class="cps-content" id="cps-services-list" tabindex="0" role="region"
+                     aria-label="${sanitizeText(t.title || 'Privatsphäre-Einstellungen')}">
+                    <p class="cps-intro">${sanitizeText(this.ui('intro'))}</p>
+                    ${kategorien.map((kat, i) => feld(kat.key, this.kategorieHTML(kat), i === 0)).join('')}
+                    ${mitVerlauf ? feld('history', this.renderHistoryTab(), false) : ''}
                 </div>
-                
-                <!-- Tab Content -->
-                <div class="cps-content">
-                    <!-- Service Groups Tab -->
-                    <div class="cps-tab-panel cps-active" data-panel="service-groups">
-                        ${this.renderServiceGroupsTab()}
-                    </div>
-                    
-                    <!-- Services Tab -->
-                    <div class="cps-tab-panel" data-panel="services">
-                        ${this.renderServicesTab()}
-                    </div>
-                    
-                    <!-- Providers Tab -->
-                    <div class="cps-tab-panel" data-panel="providers">
-                        ${this.renderProvidersTab()}
-                    </div>
-                    
-                    <!-- History Tab -->
-                    <div class="cps-tab-panel" data-panel="history">
-                        ${this.renderHistoryTab()}
-                    </div>
-                </div>
-                
+
+                ${this.drittlandHTML()}
+
                 <!-- Footer -->
                 <div class="cps-footer">
-                    <button class="cps-footer-btn cps-btn-save" id="cps-save">Speichern</button>
-                    <button class="cps-footer-btn cps-btn-accept" id="cps-accept-all">Alle akzeptieren</button>
-                    <button class="cps-footer-btn cps-btn-reject" id="cps-reject-all">Nur essenzielle Cookies akzeptieren</button>
-                </div>
-            `;
-        }
-        
-        renderServiceGroupsTab() {
-            const categories = [
-                {
-                    key: 'necessary',
-                    name: this.config.texts.necessary || 'Essenziell',
-                    desc: this.config.texts.necessaryDesc || 'Essenzielle Services ermöglichen grundlegende Funktionen und sind für das ordnungsgemäße Funktionieren der Website erforderlich.',
-                    required: true
-                },
-                {
-                    key: 'functional',
-                    name: this.config.texts.functional || 'Funktional',
-                    desc: this.config.texts.functionalDesc || 'Funktionale Cookies speichern Ihre Präferenzen wie Sprache und Region.'
-                },
-                {
-                    key: 'analytics',
-                    name: this.config.texts.analytics || 'Statistiken',
-                    desc: this.config.texts.analyticsDesc || 'Statistik-Cookies helfen uns zu verstehen, wie Besucher mit der Website interagieren.'
-                },
-                {
-                    key: 'marketing',
-                    name: 'Externe Medien',
-                    desc: 'Inhalte von Videoplattformen und Social-Media-Plattformen werden standardmäßig blockiert. Wenn externe Services akzeptiert werden, ist für den Zugriff auf diese Inhalte keine manuelle Einwilligung mehr erforderlich.'
-                }
-            ];
-            
-            let html = `
-                <div class="cps-actions-bar">
-                    <button class="cps-action-btn" id="cps-select-all">○ Alle auswählen</button>
-                    <button class="cps-action-btn" id="cps-deselect-all">○ Alle abwählen</button>
-                </div>
-            `;
-
-            // Art. 49 Abs. 1 lit. a DSGVO — gesonderte Einwilligung in die
-            // Datenverarbeitung in unsicheren Drittländern (z. B. USA). Eigener
-            // Toggle, weil dies eine separate, informierte Einwilligung erfordert.
-            html += `
-                <div class="cps-item cps-thirdcountry-item" data-category="thirdCountry">
-                    <div class="cps-item-header">
-                        <div class="cps-item-checkbox">
-                            <input type="checkbox"
-                                   id="cps-third-country"
-                                   aria-label="Datenverarbeitung in unsicheren Drittländern zulassen"
-                                   data-category="thirdCountry"
-                                   ${this.categorySelections.thirdCountry ? 'checked' : ''}>
-                        </div>
-                        <div class="cps-item-content">
-                            <h3 class="cps-item-title">Datenverarbeitung in unsicheren Drittländern</h3>
-                            <p class="cps-item-desc">Einige Services verarbeiten Daten in Ländern außerhalb der EU/des EWR ohne anerkanntes Datenschutzniveau (z.&nbsp;B. USA). Mit dieser gesonderten Einwilligung nach Art.&nbsp;49 Abs.&nbsp;1 lit.&nbsp;a DSGVO stimmst du dieser Übermittlung ausdrücklich zu. Sie ist freiwillig und jederzeit widerrufbar.</p>
-                        </div>
+                    <div class="cps-knoepfe">
+                        <button type="button" class="cps-footer-btn cps-btn-accept" id="cps-accept-all">${sanitizeText(t.acceptAll || 'Alle akzeptieren')}</button>
+                        <button type="button" class="cps-footer-btn cps-btn-reject" id="cps-reject-all">${sanitizeText(t.continueWithout || 'Nur essenzielle Cookies akzeptieren')}</button>
+                        <button type="button" class="cps-footer-btn cps-btn-save" id="cps-save">${sanitizeText(t.acceptSelected || 'Auswahl speichern')}</button>
                     </div>
-                </div>
-            `;
-
-            categories.forEach(cat => {
-                const services = this.serviceDetails[cat.key] || [];
-                const ungeprueft = (this.ungepruefteHosts || {})[cat.key] || [];
-                const isChecked = this.categorySelections[cat.key];
-                
-                html += `
-                    <div class="cps-item" data-category="${sanitizeText(cat.key)}">
-                        <div class="cps-item-header">
-                            <div class="cps-item-checkbox">
-                                <input type="checkbox" 
-                                       id="cat-${sanitizeText(cat.key)}" 
-                                       aria-label="${sanitizeText(cat.name)} zulassen"
-                                       data-category="${sanitizeText(cat.key)}"
-                                       ${isChecked ? 'checked' : ''} 
-                                       ${cat.required ? 'checked disabled' : ''}>
-                            </div>
-                            <div class="cps-item-content">
-                                <h3 class="cps-item-title">${sanitizeText(cat.name)}</h3>
-                                <p class="cps-item-desc">${sanitizeText(cat.desc)}</p>
-                            </div>
-                            <div class="cps-item-actions">
-                                <button class="cps-expand-btn" data-expand="cat-${sanitizeText(cat.key)}">
-                                    Informationen anzeigen <span>▼</span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="cps-item-details" id="details-cat-${sanitizeText(cat.key)}">
-                            ${services.length > 0 ? `
-                                <div class="cps-details-section">
-                                    <div class="cps-details-title">Zugehörige Services (${services.length})</div>
-                                    ${services.map(s => `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">${sanitizeText(s.name)}</span>
-                                            <span class="cps-details-value">${sanitizeText(s.description || '')}</span>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : (ungeprueft.length ? '' : '<p style="font-size: 12px; color: #9ca3af; padding: 8px 0;">Keine Services in dieser Kategorie.</p>')}
-                            ${ungeprueft.length > 0 ? `
-                                <div class="cps-details-section cps-ungeprueft">
-                                    <div class="cps-details-title">Weitere Anbieter, die diese Website lädt (${ungeprueft.length})</div>
-                                    ${ungeprueft.map(h => `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">${sanitizeText(h)}</span>
-                                            <span class="cps-details-value">Noch keinem bekannten Dienst zugeordnet; die Zuordnung wird geprüft.</span>
-                                        </div>
-                                    `).join('')}
-                                </div>
+                    <div class="cps-fusszeile">
+                        <button type="button" class="cps-zurueck" id="cps-zurueck">${sanitizeText(zurueck)}</button>
+                        <span class="cps-links">
+                            <a href="${privacyUrl}" target="_blank" rel="noopener">${sanitizeText(t.privacyPolicy || 'Datenschutzerklärung')}</a>
+                            <a href="${imprintUrl}" target="_blank" rel="noopener">${sanitizeText(t.imprint || 'Impressum')}</a>
+                            ${this.config.showBranding ? `
+                                <span class="cps-marke">Powered by
+                                    <a href="https://complyo.de" target="_blank" rel="noopener" aria-label="complyo">
+                                        <img src="${this.brandingLogoUrl()}" alt="complyo" height="13" loading="lazy" decoding="async" />
+                                    </a>
+                                </span>
                             ` : ''}
-                        </div>
+                        </span>
                     </div>
-                `;
-            });
-            
-            return html;
-        }
-        
-        renderServicesTab() {
-            // Flatten all services
-            const allServices = [];
-            Object.entries(this.serviceDetails).forEach(([category, services]) => {
-                services.forEach(s => {
-                    allServices.push({ ...s, category });
-                });
-            });
-            
-            let html = `
-                <div class="cps-search-bar">
-                    <input type="text" class="cps-search-input" id="cps-service-search" aria-label="Dienste durchsuchen" placeholder="Services suchen...">
-                    <span class="cps-search-count">${allServices.length} Services</span>
                 </div>
-                <div id="cps-services-list">
             `;
-            
-            if (allServices.length === 0) {
-                html += '<p style="padding: 24px; text-align: center; color: #9ca3af;">Keine Services konfiguriert.</p>';
-            } else {
-                allServices.forEach((service, idx) => {
-                    const isEnabled = this.categorySelections[service.category] || false;
-                    const isEssential = service.category === 'necessary';
-                    
-                    html += `
-                        <div class="cps-item cps-service-item" data-service="${sanitizeText(service.service_key || service.name)}" data-category="${sanitizeText(service.category)}">
-                            <div class="cps-item-header">
-                                <div class="cps-item-content">
-                                    <h3 class="cps-item-title">${sanitizeText(service.name)}</h3>
-                                </div>
-                                <div class="cps-item-actions">
-                                    <button class="cps-expand-btn" data-expand="svc-${idx}">
-                                        Informationen anzeigen <span>▼</span>
-                                    </button>
-                                    <label class="cps-toggle">
-                                        <input type="checkbox" 
-                                               aria-label="${sanitizeText(service.name || service.service_key)} zulassen"
-                                               data-service-toggle="${sanitizeText(service.service_key || service.name)}"
-                                               data-category="${sanitizeText(service.category)}"
-                                               ${isEnabled || isEssential ? 'checked' : ''} 
-                                               ${isEssential ? 'disabled' : ''}>
-                                        <span class="cps-toggle-slider"></span>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="cps-item-details" id="details-svc-${idx}">
-                                <div class="cps-details-section">
-                                    ${service.description ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Beschreibung</span>
-                                            <span class="cps-details-value">${sanitizeText(service.description)}</span>
-                                        </div>
-                                    ` : ''}
-                                    <div class="cps-details-row">
-                                        <span class="cps-details-label">Kategorie</span>
-                                        <span class="cps-details-value">${sanitizeText(this.getCategoryName(service.category))}</span>
-                                    </div>
-                                    ${service.provider ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Anbieter</span>
-                                            <span class="cps-details-value">${sanitizeText(service.provider)}</span>
-                                        </div>
-                                    ` : ''}
-                                    ${service.cookies && service.cookies.length > 0 ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Cookies</span>
-                                            <span class="cps-details-value">${sanitizeText(service.cookies.map(c => typeof c === 'string' ? c : c.name).join(', '))}</span>
-                                        </div>
-                                    ` : (/^keine cookies/i.test(service.cookie_lifetime || '') ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Cookies</span>
-                                            <span class="cps-details-value">Es werden keine Cookies gesetzt.</span>
-                                        </div>
-                                    ` : '')}
-                                    ${service.cookie_lifetime && !/^keine cookies/i.test(service.cookie_lifetime) ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Speicherdauer</span>
-                                            <span class="cps-details-value">${sanitizeText(service.cookie_lifetime)}</span>
-                                        </div>
-                                    ` : ''}
-                                    ${service.legal_basis ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Rechtsgrundlage</span>
-                                            <span class="cps-details-value">${sanitizeText(service.legal_basis)}</span>
-                                        </div>
-                                    ` : ''}
-                                    ${service.processing_countries && service.processing_countries.length > 0 ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Verarbeitung in</span>
-                                            <span class="cps-details-value">${sanitizeText(service.processing_countries.join(', '))}</span>
-                                        </div>
-                                    ` : ''}
-                                    ${/^https:\/\//i.test(service.privacy_url || '') ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Datenschutz</span>
-                                            <span class="cps-details-value"><a href="${sanitizeText(service.privacy_url)}" target="_blank" rel="noopener noreferrer">Datenschutzerklärung des Anbieters</a></span>
-                                        </div>
-                                    ` : ''}
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-            }
-            
-            html += '</div>';
-            return html;
         }
-        
-        renderProvidersTab() {
-            // Group services by provider
-            const providers = {};
-            Object.entries(this.serviceDetails).forEach(([category, services]) => {
-                services.forEach(s => {
-                    const providerName = s.provider || 'Unbekannt';
-                    if (!providers[providerName]) {
-                        providers[providerName] = {
-                            name: providerName,
-                            description: s.provider_description || '',
-                            address: s.provider_address || '',
-                            privacy_url: s.provider_privacy_url || s.privacy_url || '',
-                            cookie_url: s.provider_cookie_url || '',
-                            services: []
-                        };
-                    }
-                    providers[providerName].services.push(s);
-                });
-            });
-            
-            const providerList = Object.values(providers);
-            
-            let html = `
-                <div class="cps-search-bar">
-                    <input type="text" class="cps-search-input" id="cps-provider-search" aria-label="Anbieter durchsuchen" placeholder="Provider suchen...">
-                    <span class="cps-search-count">${providerList.length} Provider</span>
-                </div>
-                <div id="cps-providers-list">
-            `;
-            
-            if (providerList.length === 0) {
-                html += '<p style="padding: 24px; text-align: center; color: #9ca3af;">Keine Provider konfiguriert.</p>';
-            } else {
-                providerList.forEach((provider, idx) => {
-                    html += `
-                        <div class="cps-item cps-provider-item" data-provider="${provider.name}">
-                            <div class="cps-item-header">
-                                <div class="cps-item-content">
-                                    <h3 class="cps-item-title">${provider.name}</h3>
-                                    <p class="cps-item-desc">${provider.description || `Anbieter von ${provider.services.length} Service(s)`}</p>
-                                </div>
-                                <div class="cps-item-actions">
-                                    <button class="cps-expand-btn" data-expand="prov-${idx}">
-                                        Informationen anzeigen <span>▼</span>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="cps-item-details" id="details-prov-${idx}">
-                                <div class="cps-details-section">
-                                    <div class="cps-details-title">Provider-Informationen</div>
-                                    ${provider.address ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Adresse</span>
-                                            <span class="cps-details-value">${sanitizeText(provider.address)}</span>
-                                        </div>
-                                    ` : ''}
-                                    ${provider.privacy_url ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">URL der Datenschutzerklärung</span>
-                                            <span class="cps-details-value"><a href="${sanitizeUrl(provider.privacy_url)}" target="_blank" rel="noopener">${sanitizeText(provider.privacy_url)}</a></span>
-                                        </div>
-                                    ` : ''}
-                                    ${provider.cookie_url ? `
-                                        <div class="cps-details-row">
-                                            <span class="cps-details-label">Cookie-URL</span>
-                                            <span class="cps-details-value"><a href="${sanitizeUrl(provider.cookie_url)}" target="_blank" rel="noopener">${sanitizeText(provider.cookie_url)}</a></span>
-                                        </div>
-                                    ` : ''}
-                                    <div class="cps-details-row">
-                                        <span class="cps-details-label">Services</span>
-                                        <span class="cps-details-value">${provider.services.map(s => sanitizeText(s.name)).join(', ')}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-            }
-            
-            html += '</div>';
-            return html;
-        }
-        
+
         renderHistoryTab() {
-            // Load consent history from localStorage
-            const consentHistory = this.loadConsentHistory();
-            const currentConsent = this.consent;
-            
-            let html = `
-                <table class="cps-history-table">
-                    <thead>
-                        <tr>
-                            <th>Datum</th>
-                            <th>Einwilligungen</th>
-                            <th>Änderungen</th>
-                            <th>Version</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            `;
-            
-            if (currentConsent && currentConsent.timestamp) {
-                const services = this.formatConsentServices(currentConsent);
-                html += `
-                    <tr>
-                        <td>${this.formatDate(currentConsent.timestamp)}</td>
-                        <td>${services}</td>
-                        <td></td>
-                        <td>${currentConsent.version || 1}</td>
-                    </tr>
-                `;
-            } else {
-                html += `
-                    <tr>
-                        <td colspan="4" style="text-align: center; color: #9ca3af;">Keine Einwilligung erteilt</td>
-                    </tr>
-                `;
+            const consent = this.consent;
+            if (!consent || !consent.timestamp) {
+                return `<p class="cps-leer">${sanitizeText(this.ui('keineEinwilligung'))}</p>`;
             }
-            
-            html += `
-                    </tbody>
-                </table>
-                <div class="cps-uid">
-                    UID: ${this.visitorId || 'Nicht verfügbar'}
+            return `
+                <div class="cps-kategorie">
+                    <div class="cps-kategorie-text">
+                        <h3 class="cps-item-title">${sanitizeText(this.ui('verlaufTitel'))}</h3>
+                    </div>
                 </div>
+                <dl class="cps-item-details cps-expanded cps-verlauf">
+                    ${this.zeileHTML(this.ui('datum'), sanitizeText(this.formatDate(consent.timestamp)))}
+                    ${this.zeileHTML(this.ui('einwilligungen'), this.formatConsentServices(consent))}
+                    ${this.zeileHTML(this.ui('version'), sanitizeText(consent.version || 1))}
+                    ${this.zeileHTML(this.ui('kennung'), sanitizeText(this.visitorId || '–'))}
+                </dl>
             `;
-            
-            return html;
         }
-        
+
         getCategoryName(key) {
-            const names = {
-                necessary: 'Essenziell',
-                functional: 'Funktional',
-                analytics: 'Statistiken',
-                marketing: 'Externe Medien'
-            };
-            return names[key] || key;
+            const kat = this.kategorien().find((k) => k.key === key);
+            return kat ? kat.name : key;
         }
-        
+
         formatConsentServices(consent) {
-            const parts = [];
-            
-            if (consent.necessary !== false) {
-                const services = this.serviceDetails.necessary || [];
-                if (services.length > 0) {
-                    parts.push(`<strong>Essenziell:</strong> ${services.map(s => s.name).join(', ')}`);
-                }
-            }
-            
-            if (consent.functional) {
-                const services = this.serviceDetails.functional || [];
-                if (services.length > 0) {
-                    parts.push(`<strong>Funktional:</strong> ${services.map(s => s.name).join(', ')}`);
-                }
-            }
-            
-            if (consent.analytics) {
-                const services = this.serviceDetails.analytics || [];
-                if (services.length > 0) {
-                    parts.push(`<strong>Statistiken:</strong> ${services.map(s => s.name).join(', ')}`);
-                }
-            }
-            
-            if (consent.marketing) {
-                const services = this.serviceDetails.marketing || [];
-                if (services.length > 0) {
-                    parts.push(`<strong>Externe Medien:</strong> ${services.map(s => s.name).join(', ')}`);
-                }
-            }
-            
-            return parts.join('<br>') || 'Nur essenzielle Cookies';
+            const teile = [];
+            this.kategorien().forEach((kat) => {
+                const erteilt = kat.required ? consent.necessary !== false : consent[kat.key] === true;
+                if (!erteilt) return;
+                const dienste = (this.serviceDetails || {})[kat.key] || [];
+                if (!dienste.length) return;
+                teile.push(`<strong>${sanitizeText(kat.name)}:</strong> ` +
+                    dienste.map((s) => sanitizeText(s.name)).join(', '));
+            });
+            return teile.join('<br>') || sanitizeText(this.ui('nurEssenziell'));
         }
-        
+
         formatDate(dateStr) {
             try {
                 const d = new Date(dateStr);
@@ -3958,135 +3832,91 @@
         }
         
         bindSettingsEvents(modal, backdrop) {
-            const { primaryColor, accentColor } = this.config;
-            
-            // Tab switching
-            modal.querySelectorAll('.cps-tab').forEach(tab => {
-                tab.addEventListener('click', () => {
-                    const tabName = tab.dataset.tab;
-                    
-                    // Update tabs
-                    modal.querySelectorAll('.cps-tab').forEach(t => t.classList.remove('cps-active'));
-                    tab.classList.add('cps-active');
-                    
-                    // Update panels
-                    modal.querySelectorAll('.cps-tab-panel').forEach(p => p.classList.remove('cps-active'));
-                    modal.querySelector(`[data-panel="${tabName}"]`).classList.add('cps-active');
+            // Reiter: Klick und Pfeiltasten
+            const reiter = Array.from(modal.querySelectorAll('.cps-tab'));
+            const zeige = (tab, fokus) => {
+                reiter.forEach((t) => {
+                    const aktiv = t === tab;
+                    t.classList.toggle('cps-active', aktiv);
+                    t.setAttribute('aria-selected', aktiv ? 'true' : 'false');
+                    t.setAttribute('tabindex', aktiv ? '0' : '-1');
+                });
+                modal.querySelectorAll('.cps-tab-panel').forEach((p) => {
+                    p.classList.toggle('cps-active', p.dataset.panel === tab.dataset.tab);
+                });
+                const inhalt = modal.querySelector('.cps-content');
+                if (inhalt) inhalt.scrollTop = 0;
+                if (fokus) tab.focus();
+                if (tab.scrollIntoView) {
+                    try { tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* aeltere Browser */ }
+                }
+            };
+            reiter.forEach((tab, i) => {
+                tab.addEventListener('click', () => zeige(tab, false));
+                tab.addEventListener('keydown', (e) => {
+                    let ziel = null;
+                    if (e.key === 'ArrowRight') ziel = reiter[(i + 1) % reiter.length];
+                    else if (e.key === 'ArrowLeft') ziel = reiter[(i - 1 + reiter.length) % reiter.length];
+                    else if (e.key === 'Home') ziel = reiter[0];
+                    else if (e.key === 'End') ziel = reiter[reiter.length - 1];
+                    if (ziel) {
+                        e.preventDefault();
+                        zeige(ziel, true);
+                    }
                 });
             });
-            
-            // Expand/collapse
-            modal.querySelectorAll('.cps-expand-btn').forEach(btn => {
+
+            // Aufklappen der Dienste
+            modal.querySelectorAll('.cps-expand-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
-                    const targetId = btn.dataset.expand;
-                    const details = modal.querySelector(`#details-${targetId}`);
-                    const arrow = btn.querySelector('span');
-                    
-                    if (details) {
-                        details.classList.toggle('cps-expanded');
-                        arrow.textContent = details.classList.contains('cps-expanded') ? '▲' : '▼';
-                        btn.innerHTML = details.classList.contains('cps-expanded') 
-                            ? 'Informationen ausblenden <span>▲</span>'
-                            : 'Informationen anzeigen <span>▼</span>';
+                    const details = modal.querySelector(`#details-${btn.dataset.expand}`);
+                    if (!details) return;
+                    const offen = details.classList.toggle('cps-expanded');
+                    btn.setAttribute('aria-expanded', offen ? 'true' : 'false');
+                });
+            });
+
+            // Schalter einer Kategorie: stellt ihre Dienste mit
+            modal.querySelectorAll('[data-kategorie-schalter]').forEach((schalter) => {
+                schalter.addEventListener('change', (e) => {
+                    if (e.target.disabled) return;
+                    const kategorie = e.target.dataset.category;
+                    this.categorySelections[kategorie] = e.target.checked;
+                    modal.querySelectorAll(`[data-service-toggle][data-category="${kategorie}"]`).forEach((t) => {
+                        if (!t.disabled) t.checked = e.target.checked;
+                    });
+                });
+            });
+
+            // Schalter eines Dienstes: die Kategorie gilt nur als erteilt, wenn
+            // alle ihre Dienste an sind. Gespeichert wird je Kategorie.
+            modal.querySelectorAll('[data-service-toggle]').forEach((schalter) => {
+                schalter.addEventListener('change', (e) => {
+                    const kategorie = e.target.dataset.category;
+                    const alle = Array.from(modal.querySelectorAll(`[data-service-toggle][data-category="${kategorie}"]`));
+                    const alleAn = alle.every((t) => t.checked || t.disabled);
+                    const kopf = modal.querySelector(`#cat-${kategorie}`);
+                    if (kopf && !kopf.disabled) {
+                        kopf.checked = alleAn;
+                        this.categorySelections[kategorie] = alleAn;
                     }
                 });
             });
-            
-            // Category checkboxes
-            modal.querySelectorAll('.cps-item-checkbox input[type="checkbox"]').forEach(checkbox => {
-                checkbox.addEventListener('change', (e) => {
-                    if (!e.target.disabled) {
-                        const category = e.target.dataset.category;
-                        this.categorySelections[category] = e.target.checked;
-                        
-                        // Update service toggles for this category
-                        modal.querySelectorAll(`[data-service-toggle][data-category="${category}"]`).forEach(toggle => {
-                            if (!toggle.disabled) {
-                                toggle.checked = e.target.checked;
-                            }
-                        });
-                    }
-                });
-            });
-            
-            // Service toggles
-            modal.querySelectorAll('[data-service-toggle]').forEach(toggle => {
-                toggle.addEventListener('change', (e) => {
-                    const category = e.target.dataset.category;
-                    // Check if all services in category are enabled
-                    const categoryToggles = modal.querySelectorAll(`[data-service-toggle][data-category="${category}"]`);
-                    const allEnabled = Array.from(categoryToggles).every(t => t.checked || t.disabled);
-                    
-                    const categoryCheckbox = modal.querySelector(`#cat-${category}`);
-                    if (categoryCheckbox && !categoryCheckbox.disabled) {
-                        categoryCheckbox.checked = allEnabled;
-                        this.categorySelections[category] = allEnabled;
-                    }
-                });
-            });
-            
-            // Select all / Deselect all
-            const selectAllBtn = modal.querySelector('#cps-select-all');
-            const deselectAllBtn = modal.querySelector('#cps-deselect-all');
-            
-            if (selectAllBtn) {
-                selectAllBtn.addEventListener('click', () => {
-                    modal.querySelectorAll('.cps-item-checkbox input[type="checkbox"]').forEach(cb => {
-                        if (!cb.disabled) {
-                            cb.checked = true;
-                            const category = cb.dataset.category;
-                            this.categorySelections[category] = true;
-                        }
-                    });
-                    modal.querySelectorAll('[data-service-toggle]').forEach(toggle => {
-                        if (!toggle.disabled) toggle.checked = true;
-                    });
+
+            // Gesonderte Einwilligung in die Uebermittlung in Drittlaender
+            const drittland = modal.querySelector('#cps-third-country');
+            if (drittland) {
+                drittland.addEventListener('change', (e) => {
+                    this.categorySelections.thirdCountry = e.target.checked;
                 });
             }
-            
-            if (deselectAllBtn) {
-                deselectAllBtn.addEventListener('click', () => {
-                    modal.querySelectorAll('.cps-item-checkbox input[type="checkbox"]').forEach(cb => {
-                        if (!cb.disabled) {
-                            cb.checked = false;
-                            const category = cb.dataset.category;
-                            this.categorySelections[category] = false;
-                        }
-                    });
-                    modal.querySelectorAll('[data-service-toggle]').forEach(toggle => {
-                        if (!toggle.disabled) toggle.checked = false;
-                    });
-                });
-            }
-            
-            // Search functionality
-            const serviceSearch = modal.querySelector('#cps-service-search');
-            if (serviceSearch) {
-                serviceSearch.addEventListener('input', (e) => {
-                    const query = e.target.value.toLowerCase();
-                    modal.querySelectorAll('.cps-service-item').forEach(item => {
-                        const name = item.querySelector('.cps-item-title').textContent.toLowerCase();
-                        item.style.display = name.includes(query) ? '' : 'none';
-                    });
-                });
-            }
-            
-            const providerSearch = modal.querySelector('#cps-provider-search');
-            if (providerSearch) {
-                providerSearch.addEventListener('input', (e) => {
-                    const query = e.target.value.toLowerCase();
-                    modal.querySelectorAll('.cps-provider-item').forEach(item => {
-                        const name = item.querySelector('.cps-item-title').textContent.toLowerCase();
-                        item.style.display = name.includes(query) ? '' : 'none';
-                    });
-                });
-            }
-            
-            // Footer buttons
+
+            // Knoepfe im Fuss
             const saveBtn = modal.querySelector('#cps-save');
             const acceptAllBtn = modal.querySelector('#cps-accept-all');
             const rejectAllBtn = modal.querySelector('#cps-reject-all');
-            
+            const zurueckBtn = modal.querySelector('#cps-zurueck');
+
             if (saveBtn) {
                 saveBtn.addEventListener('click', () => {
                     this.saveCustom(this.categorySelections);
@@ -4094,23 +3924,52 @@
             } else {
                 console.error('[Complyo] Save button not found in modal');
             }
-            
+
             if (acceptAllBtn) {
                 acceptAllBtn.addEventListener('click', () => {
                     this.acceptAll();
                 });
             }
-            
+
             if (rejectAllBtn) {
                 rejectAllBtn.addEventListener('click', () => {
                     this.rejectAll();
                 });
             }
-            
+
+            if (zurueckBtn) {
+                zurueckBtn.addEventListener('click', () => this.closeSettings());
+            }
+
+            // Escape schliesst, Tab bleibt im Fenster (aria-modal).
+            this._einstellungenTaste = (e) => {
+                if (!document.getElementById('complyo-settings-modal')) return;
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    this.closeSettings();
+                    return;
+                }
+                if (e.key !== 'Tab') return;
+                const erreichbar = Array.from(modal.querySelectorAll(
+                    'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )).filter((el) => el.offsetParent !== null);
+                if (!erreichbar.length) return;
+                const erstes = erreichbar[0], letztes = erreichbar[erreichbar.length - 1];
+                const aktiv = document.activeElement;
+                if (e.shiftKey && (aktiv === erstes || aktiv === modal || !modal.contains(aktiv))) {
+                    e.preventDefault();
+                    letztes.focus();
+                } else if (!e.shiftKey && (aktiv === letztes || !modal.contains(aktiv))) {
+                    e.preventDefault();
+                    erstes.focus();
+                }
+            };
+            document.addEventListener('keydown', this._einstellungenTaste, true);
+
             // Close on backdrop click
             backdrop.addEventListener('click', () => this.closeSettings());
         }
-        
+
         // ====================================================================
         // Floating Settings Button (nach Consent)
         // ====================================================================
@@ -4152,35 +4011,42 @@
                 </svg>
             `;
             
-            // Styles passend zum Accessibility-Button (rechts)
-            Object.assign(button.style, {
-                position: 'fixed',
-                bottom: '20px',
-                left: '20px',
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                background: primaryColor,
-                color: 'white',
-                border: 'none',
-                boxShadow: `0 4px 14px ${primaryColor}50`,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: '999997',
-                transition: 'all 0.2s ease',
-                padding: '0'
-            });
+            // Styles passend zum Accessibility-Button (rechts). Jede Angabe mit
+            // !important: Themes stellen Knoepfe global um (Farbe, Schatten,
+            // Abstand), und eine einfache Inline-Angabe verliert dagegen.
+            const stil = {
+                'position': 'fixed',
+                'bottom': '20px',
+                'left': '20px',
+                'width': '48px',
+                'height': '48px',
+                'min-width': '0',
+                'min-height': '0',
+                'margin': '0',
+                'padding': '0',
+                'border-radius': '12px',
+                'background': primaryColor,
+                'color': primaryTextColor,
+                'border': 'none',
+                'box-shadow': `0 4px 14px ${primaryColor}50`,
+                'cursor': 'pointer',
+                'display': 'flex',
+                'align-items': 'center',
+                'justify-content': 'center',
+                'z-index': '999997',
+                'transition': 'transform 0.2s ease, box-shadow 0.2s ease',
+                'transform': 'translateY(0)'
+            };
+            Object.keys(stil).forEach((k) => button.style.setProperty(k, stil[k], 'important'));
             
             // Hover-Effekt
             button.addEventListener('mouseenter', () => {
-                button.style.transform = 'translateY(-2px)';
-                button.style.boxShadow = `0 6px 20px ${primaryColor}60`;
+                button.style.setProperty('transform', 'translateY(-2px)', 'important');
+                button.style.setProperty('box-shadow', `0 6px 20px ${primaryColor}60`, 'important');
             });
             button.addEventListener('mouseleave', () => {
-                button.style.transform = 'translateY(0)';
-                button.style.boxShadow = `0 4px 14px ${primaryColor}50`;
+                button.style.setProperty('transform', 'translateY(0)', 'important');
+                button.style.setProperty('box-shadow', `0 4px 14px ${primaryColor}50`, 'important');
             });
             
             // Click öffnet Einstellungen
