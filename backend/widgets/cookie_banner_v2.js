@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '3.0.0';
+    const VERSION = '3.0.1';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -1950,10 +1950,61 @@
          * die Angabe ungueltig.
          */
         static hart(css) {
-            return String(css)
-                .replace(/(@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\})|;/g,
-                    (treffer, bild) => bild ? bild : ' !important;')
-                .replace(/(\s*!important)+\s*!important/g, ' !important');
+            // Zwei Kennungen, die es nie gibt: sie heben jede Auswahl ueber alles,
+            // was ein Theme mit Klassen und einer Kennung erreicht. Ohne sie gewinnt
+            // "button:hover { background: … !important }" der Seite gegen unsere
+            // Regel mit nur einer Klasse (gemessen auf spedition-mahn.de, 04.12.2026).
+            const SCHUB = ':not(#complyo-0):not(#complyo-1)';
+            const wichtig = (angaben) => {
+                let a = angaben;
+                if (a.trim() && !a.trim().endsWith(';')) a = a.replace(/\s*$/, ';');
+                return a.replace(/;/g, ' !important;')
+                    .replace(/(\s*!important)+\s*!important/g, ' !important');
+            };
+            const staerke = (auswahl) => {
+                const teile = [];
+                let tiefe = 0, start = 0;
+                for (let i = 0; i < auswahl.length; i++) {
+                    const z = auswahl[i];
+                    if (z === '(' || z === '[') tiefe++;
+                    else if (z === ')' || z === ']') tiefe--;
+                    else if (z === ',' && tiefe === 0) { teile.push(auswahl.slice(start, i)); start = i + 1; }
+                }
+                teile.push(auswahl.slice(start));
+                return teile.map((t) => {
+                    const e = t.trim();
+                    if (!e) return e;
+                    // Pseudoelemente (::before) muessen am Ende stehen bleiben.
+                    const p = e.indexOf('::');
+                    return p === -1 ? e + SCHUB : e.slice(0, p) + SCHUB + e.slice(p);
+                }).filter(Boolean).join(', ');
+            };
+            const lauf = (stueck) => {
+                let aus = '', i = 0;
+                while (i < stueck.length) {
+                    const auf = stueck.indexOf('{', i);
+                    if (auf === -1) { aus += stueck.slice(i); break; }
+                    let tiefe = 1, j = auf + 1;
+                    while (j < stueck.length && tiefe > 0) {
+                        if (stueck[j] === '{') tiefe++;
+                        else if (stueck[j] === '}') tiefe--;
+                        j++;
+                    }
+                    if (tiefe > 0) { aus += stueck.slice(i); break; }
+                    const kopf = stueck.slice(i, auf), rumpf = stueck.slice(auf + 1, j - 1), k = kopf.trim();
+                    if (/^@(-webkit-)?keyframes/i.test(k) || /^@font-face/i.test(k)) {
+                        // !important macht eine Angabe in @keyframes ungueltig.
+                        aus += kopf + '{' + rumpf + '}';
+                    } else if (k.charAt(0) === '@') {
+                        aus += kopf + '{' + lauf(rumpf) + '}';
+                    } else {
+                        aus += '\n' + staerke(kopf) + ' {' + wichtig(rumpf) + '}';
+                    }
+                    i = j;
+                }
+                return aus;
+            };
+            return lauf(String(css).replace(/\/\*[\s\S]*?\*\//g, ''));
         }
 
         getStyles() {

@@ -41,6 +41,7 @@ button{background:#d4a017 !important;color:#fff !important;border-radius:0 !impo
   box-shadow:4px 4px 0 #000 !important;text-transform:uppercase !important;letter-spacing:2px !important;
   padding:20px 30px !important;font-family:Impact,sans-serif !important}
 button:focus{outline:none !important}
+button:hover,.seite button:hover,#seite button:hover{background-color:#cc9900 !important;color:#111 !important}
 h2,h3{font-family:Impact,sans-serif;text-transform:uppercase;color:#b00020;margin:40px 0}
 a{color:#b00020 !important;text-decoration:none !important}
 p{margin:0 0 30px} *{box-sizing:content-box} input{width:100%;height:50px;border:3px solid red}
@@ -49,7 +50,7 @@ dl,dt,dd{margin:20px;padding:20px;border:2px solid #000}
 
 SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Probe</title>{kopf}
 <script src="/bundle.js" data-site-id="test-de"></script></head>
-<body><main><h1>Probe</h1><p>Inhalt der Seite.</p></main></body></html>"""
+<body id="seite" class="seite"><main><h1>Probe</h1><p>Inhalt der Seite.</p></main></body></html>"""
 
 KATALOG = [
     {"service_key": "wordpress", "name": "WordPress", "category": "necessary",
@@ -185,6 +186,48 @@ class TestKundenseiteUeberschreibtNichts:
             titel = page.evaluate(STIL_JS, ".cps-item-title")
             assert titel["farbe"] == "rgb(34, 34, 34)" and titel["gross"] == "none", titel
             assert not fehler, fehler
+        finally:
+            ctx.close()
+
+    def test_maus_darueber_faerbt_nichts_um(self, umgebung):
+        """button:hover { background … !important } des Themes ist genauer als eine Klasse.
+
+        Gemessen auf spedition-mahn.de am 04.12.2026: Einstellungsknopf, Reiter,
+        Dienstzeilen und "Zurueck" wurden unter der Maus goldgelb. hart() hebt
+        deshalb jede Auswahl ueber Klassen und eine Kennung des Themes.
+        """
+        page, ctx, _ = _seite(umgebung)
+        try:
+            page.hover("#complyo-settings")
+            page.wait_for_timeout(250)
+            assert page.evaluate(STIL_JS, "#complyo-settings")["bg"] == "rgba(0, 0, 0, 0)"
+            page.hover("#complyo-accept-all")
+            page.wait_for_timeout(250)
+            s = page.evaluate(STIL_JS, "#complyo-accept-all")
+            assert s["bg"] == BLAU and s["farbe"] == "rgb(255, 255, 255)", s
+            _oeffne(page)
+            for sel in (".cps-tab:not(.cps-active)", ".cps-expand-btn", "#cps-zurueck"):
+                page.hover(sel)
+                page.wait_for_timeout(250)
+                s = page.evaluate(STIL_JS, sel)
+                assert s["bg"] == "rgba(0, 0, 0, 0)", (sel, s)
+                assert s["farbe"] != "rgb(17, 17, 17)", (sel, s)
+            page.hover("#cps-reject-all")
+            page.wait_for_timeout(250)
+            s = page.evaluate(STIL_JS, "#cps-reject-all")
+            assert s["bg"] == BLAU and s["farbe"] == "rgb(255, 255, 255)", s
+        finally:
+            ctx.close()
+
+    def test_auswahl_wird_angehoben_und_pseudoelement_bleibt_hinten(self, umgebung):
+        page, ctx, _ = _seite(umgebung, name="sauber")
+        try:
+            aus = page.evaluate("""() => window.ComplyoCookieBanner.hart(
+                '/* k */ .a, .b::before { top: 0 } @media (max-width: 9px) { .c:is(.x, .y) { left: 0; } }')""")
+            schub = ":not(#complyo-0):not(#complyo-1)"
+            assert ".a" + schub + "," in aus and ".b" + schub + "::before" in aus, aus
+            assert ".c:is(.x, .y)" + schub in aus and "top: 0 !important;" in aus, aus
+            assert "/*" not in aus and "@media (max-width: 9px)" in aus, aus
         finally:
             ctx.close()
 
