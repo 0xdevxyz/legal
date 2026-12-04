@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '3.0.1';
+    const VERSION = '3.0.2';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -1882,6 +1882,7 @@
                 }
                 
                 container.classList.add('complyo-show');
+                this.meldeFlaeche();
             });
             
             // Bind events
@@ -2545,6 +2546,19 @@
             this.hideBanner();
         }
         
+        /**
+         * Sagt den anderen eigenen Widgets, dass Banner oder Einstellungs-
+         * fenster gekommen oder gegangen sind. Der Barrierefreiheits-Knopf
+         * haengt mit dem hoechsten z-index an <html> und laege sonst ueber
+         * der Flaeche; er rueckt daraufhin aus dem Weg (accessibility-v6.js,
+         * startEinwilligungsWaechter).
+         */
+        meldeFlaeche() {
+            try {
+                document.dispatchEvent(new CustomEvent('complyo:einwilligungsflaeche'));
+            } catch (e) { /* alte Browser: der Knopf beobachtet zusaetzlich <body> */ }
+        }
+
         openSettings() {
             // Ein zweiter Klick (Fussleistenlink, schwebender Knopf) oeffnet kein
             // zweites Fenster ueber dem ersten.
@@ -2556,6 +2570,7 @@
             const banner = document.querySelector('.complyo-cookie-banner');
             if (banner) banner.classList.add('complyo-pausiert');
             this.renderSettingsModal();
+            this.meldeFlaeche();
         }
 
         saveCustom(selections) {
@@ -2587,6 +2602,7 @@
             if (banner) {
                 banner.classList.remove('complyo-show');
                 banner.querySelectorAll('.complyo-show').forEach((el) => el.classList.remove('complyo-show'));
+                this.meldeFlaeche();
                 setTimeout(() => {
                     banner.remove();
                     // Zeige Floating Button nach Banner-Schließung
@@ -2629,6 +2645,7 @@
             }
 
             this.settingsOpen = false;
+            this.meldeFlaeche();
         }
 
         renderSettingsModal() {

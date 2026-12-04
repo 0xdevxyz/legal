@@ -52,6 +52,12 @@ SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Pro
 <script src="/bundle.js" data-site-id="test-de"></script></head>
 <body id="seite" class="seite"><main><h1>Probe</h1><p>Inhalt der Seite.</p></main></body></html>"""
 
+# Beide eigenen Widgets auf einer Seite, wie auf zua-zwickau.de, loqal.io, steinhau.de.
+SEITE_BEIDE = """<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Probe</title>
+<script src="/bundle.js" data-site-id="test-de"></script></head>
+<body style="margin:0;min-height:200vh"><main><h1>Probe</h1><p>Inhalt der Seite.</p></main>
+<script src="/a11y.js" data-site-id="test-de"></script></body></html>"""
+
 KATALOG = [
     {"service_key": "wordpress", "name": "WordPress", "category": "necessary",
      "provider": "Websitebetreiber", "description": "Betrieb der Website.", "cookies": "[]",
@@ -93,6 +99,10 @@ def umgebung():
                 self._s(200, "application/javascript", bundle.encode())
             elif p == "/feind.html":
                 self._s(200, "text/html; charset=utf-8", SEITE.format(kopf=FEIND).encode())
+            elif p == "/a11y.js":
+                self._s(200, "application/javascript", _lies("widgets", "accessibility-v6.js").encode())
+            elif p == "/beide.html":
+                self._s(200, "text/html; charset=utf-8", SEITE_BEIDE.encode())
             elif p == "/sauber.html":
                 self._s(200, "text/html; charset=utf-8", SEITE.format(kopf="").encode())
             else:
@@ -111,9 +121,9 @@ def umgebung():
     srv.shutdown()
 
 
-def _seite(umgebung, name="feind", dienste=("wordpress", "google_analytics_ga4"), breite=1280, **konfig):
+def _seite(umgebung, name="feind", dienste=("wordpress", "google_analytics_ga4"), breite=1280, hoehe=900, **konfig):
     basis, browser = umgebung
-    ctx = browser.new_context(viewport={"width": breite, "height": 900}, locale="de-DE")
+    ctx = browser.new_context(viewport={"width": breite, "height": hoehe}, locale="de-DE")
     page = ctx.new_page()
     fehler = []
 
@@ -370,5 +380,113 @@ class TestZurueck:
             page.wait_for_timeout(400)
             assert page.evaluate("() => document.querySelectorAll('.cps-modal').length") == 0
             assert page.evaluate("() => !!document.querySelector('.complyo-cookie-banner')") is True
+        finally:
+            ctx.close()
+
+
+# Raster ueber die ganze Flaeche: an jedem Punkt muss das oberste Element zur
+# Flaeche gehoeren. Die eigene Abdunklung zaehlt nicht (runde Ecken der Karte).
+RASTER_JS = """(sel) => {
+  const wurzel = document.querySelector(sel);
+  if (!wurzel) return { fehlt: true };
+  const r = wurzel.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const fremd = {}; let punkte = 0;
+  for (let y = Math.max(r.top, 0) + 2; y < Math.min(r.bottom, vh) - 1; y += 6) {
+    for (let x = Math.max(r.left, 0) + 2; x < Math.min(r.right, vw) - 1; x += 6) {
+      punkte++;
+      const e = document.elementFromPoint(x, y);
+      if (!e || wurzel.contains(e) || e.closest('.complyo-cookie-banner, #complyo-settings-backdrop')) continue;
+      let w = e; while (w.parentElement && w.parentElement !== document.body
+                        && w.parentElement !== document.documentElement) w = w.parentElement;
+      const name = w.tagName + (w.id ? '#' + w.id : '');
+      fremd[name] = (fremd[name] || 0) + 1;
+    }
+  }
+  const widget = document.getElementById('complyo-a11y-widget');
+  const k = widget && widget.querySelector('.complyo-toggle-btn');
+  const kr = k ? k.getBoundingClientRect() : null;
+  return { punkte, fremd, flaeche: [r.left, r.top, r.right, r.bottom],
+           knopf: kr && { oben: kr.top, unten: kr.bottom, sichtbar: kr.width > 0,
+                          schneidet: kr.width > 0 && kr.right > r.left && kr.left < r.right && kr.bottom > r.top && kr.top < r.bottom,
+                          im_bild: kr.top >= 0 && kr.bottom <= vh },
+           art: widget ? widget.dataset.complyoEinwilligung : null };
+}"""
+
+KARTE = ".complyo-cookie-banner .complyo-box-layout, .complyo-cookie-banner .complyo-banner-layout"
+FENSTER = "#complyo-settings-modal"
+
+
+def _beide(umgebung, breite, hoehe, **konfig):
+    page, ctx, fehler = _seite(umgebung, name="beide", breite=breite, hoehe=hoehe, **konfig)
+    page.wait_for_selector("#complyo-a11y-widget", state="attached", timeout=8000)
+    page.wait_for_timeout(900)   # Einblenden plus zweiter Durchlauf des Knopfs
+    return page, ctx, fehler
+
+
+class TestNichtsUeberdeckt:
+    """Daniel, 04.12.2026: es darf nichts ueberdeckt werden.
+
+    Gemessen an Kundenseiten: der eigene Barrierefreiheits-Knopf (z-index
+    2147483647 an <html>) lag ueber der Leiste (zua-zwickau.de, alle Groessen)
+    und ab 375x667 ueber der Ecke von Karte und Einstellungsfenster (loqal.io,
+    steinhau.de). Er rueckt jetzt ueber die Leiste oder tritt zurueck.
+    """
+
+    @pytest.mark.parametrize("breite,hoehe,layout", [
+        (1280, 800, "banner_bottom"), (390, 844, "banner_bottom"), (360, 640, "banner_bottom"),
+        (1280, 800, "box_modal"), (390, 844, "box_modal"), (375, 667, "box_modal"), (360, 640, "box_modal"),
+    ])
+    def test_banner_und_fenster_liegen_frei(self, umgebung, breite, hoehe, layout):
+        page, ctx, fehler = _beide(umgebung, breite, hoehe, layout=layout,
+                                   dienste=("wordpress", "google_analytics_ga4", "google_maps"))
+        try:
+            banner = page.evaluate(RASTER_JS, KARTE)
+            assert banner["punkte"] > 500 and not banner["fremd"], ("Banner", banner)
+            assert not (banner["knopf"] and banner["knopf"]["schneidet"]), ("Banner", banner)
+            _oeffne(page)
+            page.wait_for_timeout(600)
+            fenster = page.evaluate(RASTER_JS, FENSTER)
+            assert fenster["punkte"] > 500 and not fenster["fremd"], ("Fenster", fenster)
+            assert not (fenster["knopf"] and fenster["knopf"]["schneidet"]), ("Fenster", fenster)
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(900)
+            wieder = page.evaluate(RASTER_JS, KARTE)
+            assert not wieder["fremd"], ("Banner nach Zurueck", wieder)
+            assert not fehler, fehler
+        finally:
+            ctx.close()
+
+    def test_knopf_rueckt_am_desktop_ueber_die_leiste_und_bleibt_bedienbar(self, umgebung):
+        page, ctx, _ = _beide(umgebung, 1280, 800, layout="banner_bottom")
+        try:
+            m = page.evaluate(RASTER_JS, KARTE)
+            assert m["art"] == "gehoben" and m["knopf"]["sichtbar"] and m["knopf"]["im_bild"], m
+            assert m["knopf"]["unten"] <= m["flaeche"][1] - 8, m
+            page.click("#complyo-a11y-widget .complyo-toggle-btn")
+            page.wait_for_selector("#complyo-panel:not([hidden])", timeout=3000)
+        finally:
+            ctx.close()
+
+    @pytest.mark.parametrize("breite,hoehe,layout", [(390, 844, "banner_bottom"), (360, 640, "box_modal")])
+    def test_knopf_tritt_zurueck_und_kommt_nach_der_entscheidung_wieder(self, umgebung, breite, hoehe, layout):
+        page, ctx, _ = _beide(umgebung, breite, hoehe, layout=layout)
+        try:
+            m = page.evaluate(RASTER_JS, KARTE)
+            assert m["art"] == "verborgen" and not m["knopf"]["sichtbar"], m
+            page.click("#complyo-reject-all")
+            page.wait_for_timeout(1200)
+            lage = page.evaluate("""() => { const w = document.getElementById('complyo-a11y-widget');
+              const r = w.querySelector('.complyo-toggle-btn').getBoundingClientRect();
+              return { art: w.dataset.complyoEinwilligung, b: r.width, unten_frei: innerHeight - r.bottom }; }""")
+            assert lage["art"] == "frei" and lage["b"] > 0 and abs(lage["unten_frei"] - 20) <= 1, lage
+        finally:
+            ctx.close()
+
+    def test_knopf_bleibt_stehen_wo_er_nichts_beruehrt(self, umgebung):
+        page, ctx, _ = _beide(umgebung, 1280, 800, layout="box_modal")
+        try:
+            m = page.evaluate(RASTER_JS, KARTE)
+            assert m["art"] == "frei" and m["knopf"]["sichtbar"] and not m["knopf"]["schneidet"], m
+            assert abs((800 - m["knopf"]["unten"]) - 20) <= 1, m
         finally:
             ctx.close()

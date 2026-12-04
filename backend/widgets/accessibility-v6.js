@@ -47,7 +47,7 @@
   }
   'use strict';
   
-  const WIDGET_VERSION = '1.0.5';
+  const WIDGET_VERSION = '1.0.6';
   const _currentScript = document.currentScript || (function() {
     const scripts = document.getElementsByTagName('script');
     return scripts[scripts.length - 1];
@@ -257,6 +257,7 @@
       this.setupKeyboardShortcuts();
       this.startVisibilityWatcher(); // KRITISCH: Widget-Sichtbarkeit ständig überwachen
       this.startPositionWatcher(); // Theme-Scroll-to-Top-Button erkennen & links daneben ausweichen
+      this.startEinwilligungsWaechter(); // Banner und Einstellungsfenster nie ueberdecken
 
       console.log(`🎨 Complyo Accessibility Widget v${WIDGET_VERSION} initialized`);
     }
@@ -366,6 +367,120 @@
       return hoch;
     }
 
+    // Der Knopf darf den Einwilligungsbanner und sein Einstellungsfenster nie
+    // ueberdecken. Gemessen am 04.12.2026 mit einem Raster ueber die ganze
+    // Flaeche: auf zua-zwickau.de (Leiste unten) lag er in jeder Bildschirm-
+    // groesse ueber "Powered by" und dem Rand der Leiste, auf loqal.io und
+    // steinhau.de ab 375x667 ueber der Ecke der Karte und des Fensters (dort
+    // stehen Links und der Knopf "Speichern"). Er haengt an <html> mit dem
+    // hoechsten z-index, liegt also ueber allem.
+    //
+    // Regel: steht eine Einwilligungsflaeche dort, wo der Knopf hingehoert,
+    // rueckt er ueber sie, solange er dabei in der unteren Bildschirmhaelfte
+    // bleibt (Leiste am Desktop). Muesste er weiter hinauf, laege er ueber dem
+    // Kopf der Seite (Menue am Handy); dann tritt er zurueck, bis die Flaeche
+    // weg ist. Ein offenes Bedienfeld bleibt, wie es ist: das hat der Besucher
+    // selbst geoeffnet.
+    einwilligungsFlaeche() {
+      const lage = (el) => {
+        if (!el) return null;
+        let cs;
+        try { cs = getComputedStyle(el); } catch (e) { return null; }
+        if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+        const r = el.getBoundingClientRect();
+        return (r.width > 0 && r.height > 0) ? r : null;
+      };
+      const fenster = lage(document.getElementById('complyo-settings-modal'));
+      if (fenster) return fenster;
+      const banner = document.querySelector('.complyo-cookie-banner');
+      if (!banner || banner.classList.contains('complyo-pausiert')) return null;
+      // Ohne "complyo-show" blendet die Flaeche gerade aus oder ist noch nicht da.
+      return lage(banner.querySelector('.complyo-box-layout.complyo-show, .complyo-banner-layout.complyo-show'));
+    }
+
+    knopfMass(widget) {
+      const knopf = widget.querySelector('.complyo-toggle-btn');
+      const r = knopf ? knopf.getBoundingClientRect() : null;
+      if (r && r.width > 0 && r.height > 0) this._knopfMass = { w: r.width, h: r.height };
+      return this._knopfMass || { w: 48, h: 48 };
+    }
+
+    // Gibt zurueck, um wie viel der Knopf steigen muss (hub) oder ob er
+    // zuruecktritt (verborgen). k ist seine Lage am Grundplatz.
+    einwilligungsAusweichen(k, vh) {
+      const fl = this.einwilligungsFlaeche();
+      if (!fl) return { hub: 0, verborgen: false };
+      const ABSTAND = 12;
+      const schneidet = fl.right > k.l - ABSTAND && fl.left < k.r + ABSTAND
+                     && fl.bottom > k.t - ABSTAND && fl.top < k.b + ABSTAND;
+      if (!schneidet) return { hub: 0, verborgen: false };
+      const oben = fl.top - ABSTAND - (k.b - k.t);
+      if (oben >= vh * 0.4) return { hub: Math.ceil(k.t - oben), verborgen: false };
+      return { hub: 0, verborgen: true };
+    }
+
+    setzeVerborgen(widget, verborgen, art) {
+      widget.dataset.complyoEinwilligung = art;
+      if (verborgen) {
+        // display statt visibility: die Sichtbarkeitsregeln weiter unten
+        // setzen "visibility: visible !important" auf Knopf und Bedienfeld,
+        // ein verborgener Container liesse sie stehen.
+        widget.style.setProperty('display', 'none', 'important');
+      } else {
+        widget.style.removeProperty('display');
+      }
+    }
+
+    // Fuer Plaetze ausserhalb der Standard-Ecke: dort wird nicht verschoben,
+    // nur zurueckgetreten.
+    einwilligungOhneEcke() {
+      const widget = this.container || document.getElementById('complyo-a11y-widget');
+      if (!widget || this.isOpen) return;
+      const knopf = widget.querySelector('.complyo-toggle-btn');
+      const r = knopf ? knopf.getBoundingClientRect() : null;
+      if (r && r.width > 0) this._knopfLage = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+      const k = this._knopfLage;
+      if (!k) return;
+      const fl = this.einwilligungsFlaeche();
+      const ABSTAND = 12;
+      const schneidet = !!fl && fl.right > k.l - ABSTAND && fl.left < k.r + ABSTAND
+                     && fl.bottom > k.t - ABSTAND && fl.top < k.b + ABSTAND;
+      this.setzeVerborgen(widget, schneidet, schneidet ? 'verborgen' : 'frei');
+    }
+
+    startEinwilligungsWaechter() {
+      const ecke = (this.config.position || 'bottom-right') === 'bottom-right';
+      const anwenden = () => (ecke ? this.positionWidget() : this.einwilligungOhneEcke());
+      let spaeter = null;
+      // Zweimal: sofort und nach dem Einblenden. Banner und Fenster gleiten
+      // per transform an ihren Platz, die erste Messung sieht sie versetzt.
+      const melden = () => {
+        anwenden();
+        clearTimeout(spaeter);
+        spaeter = setTimeout(anwenden, 380);
+      };
+      this._einwilligungMelden = melden;
+      document.addEventListener('complyo:einwilligungsflaeche', melden);
+      // Aeltere Banner melden sich nicht: Banner und Fenster haengen direkt an
+      // <body>, ihr Kommen und Gehen sieht ein Beobachter ohne subtree.
+      const betrifft = (knoten) => knoten && knoten.nodeType === 1 && (
+        knoten.id === 'complyo-settings-modal'
+        || (knoten.classList && (knoten.classList.contains('cps-modal')
+                                 || knoten.classList.contains('complyo-cookie-banner'))));
+      const beobachte = () => {
+        if (!window.MutationObserver || !document.body) return;
+        new MutationObserver((liste) => {
+          for (const m of liste) {
+            for (const k of m.addedNodes) if (betrifft(k)) return melden();
+            for (const k of m.removedNodes) if (betrifft(k)) return melden();
+          }
+        }).observe(document.body, { childList: true });
+      };
+      beobachte();
+      if (!ecke) window.addEventListener('resize', melden, { passive: true });
+      melden();
+    }
+
     positionWidget() {
       const widget = this.container || document.getElementById('complyo-a11y-widget');
       if (!widget) return;
@@ -399,8 +514,13 @@
       // und dagegen verlor ein schlichtes style.bottom. Das Ausweichen vor
       // dem Scroll-to-Top-Knopf hat deshalb seit 279bb6a nie gewirkt;
       // aufgefallen ist es erst am 29.09.2026 beim Fokus-Ausweichen.
+      const mass = this.knopfMass(widget);
+      const grund = bottom + versatz;
+      const aus = this.einwilligungsAusweichen(
+        { l: vw - right - mass.w, r: vw - right, t: vh - grund - mass.h, b: vh - grund }, vh);
       widget.style.setProperty('right', right + 'px', 'important');
-      widget.style.setProperty('bottom', (bottom + versatz) + 'px', 'important');
+      widget.style.setProperty('bottom', (grund + aus.hub) + 'px', 'important');
+      this.setzeVerborgen(widget, aus.verborgen, aus.verborgen ? 'verborgen' : (aus.hub ? 'gehoben' : 'frei'));
     }
 
     // Sucht den fixierten "nach oben"-Button des Themes in der unteren rechten Ecke.
