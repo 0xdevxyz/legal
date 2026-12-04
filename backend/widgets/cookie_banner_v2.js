@@ -24,7 +24,7 @@
     // Configuration & Constants
     // ========================================================================
     
-    const VERSION = '3.0.2';
+    const VERSION = '3.0.3';
     const API_BASE = 'https://api.complyo.de';
     const CONSENT_STORAGE_KEY = 'complyo_cookie_consent';
     const CONSENT_DATE_KEY = 'complyo_consent_date';
@@ -95,8 +95,8 @@
             description2: 'Einige Services verarbeiten personenbezogene Daten in den USA. Mit Ihrer Einwilligung zur Nutzung dieser Services willigen Sie auch in die Verarbeitung Ihrer Daten in den USA gemäß Art. 49 (1) lit. a DSGVO ein. Der EuGH stuft die USA als ein Land mit unzureichendem Datenschutz nach EU-Standards ein. Es besteht beispielsweise die Gefahr, dass US-Behörden personenbezogene Daten in Überwachungsprogrammen verarbeiten, ohne dass für Europäerinnen und Europäer eine Klagemöglichkeit besteht.',
             ageNotice: '',
             acceptAll: 'Alle akzeptieren',
-            continueWithout: 'Nur essenzielle Cookies akzeptieren',
-            settingsLink: 'Individuelle Datenschutzeinstellungen',
+            continueWithout: 'Nur notwendige',
+            settingsLink: 'Einstellungen',
             acceptSelected: 'Speichern',
             settings: 'Einstellungen',
             privacyPolicy: 'Datenschutzerklärung',
@@ -3815,7 +3815,7 @@
                 <div class="cps-footer">
                     <div class="cps-knoepfe">
                         <button type="button" class="cps-footer-btn cps-btn-accept" id="cps-accept-all">${sanitizeText(t.acceptAll || 'Alle akzeptieren')}</button>
-                        <button type="button" class="cps-footer-btn cps-btn-reject" id="cps-reject-all">${sanitizeText(t.continueWithout || 'Nur essenzielle Cookies akzeptieren')}</button>
+                        <button type="button" class="cps-footer-btn cps-btn-reject" id="cps-reject-all">${sanitizeText(t.continueWithout || 'Nur notwendige')}</button>
                         <button type="button" class="cps-footer-btn cps-btn-save" id="cps-save">${sanitizeText(t.acceptSelected || 'Auswahl speichern')}</button>
                     </div>
                     <div class="cps-fusszeile">

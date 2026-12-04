@@ -43,9 +43,9 @@ const DEFAULT_CONFIG = {
       title: 'Privatsphäre-Einstellungen',
       description: 'Wir benötigen Ihre Einwilligung, bevor Sie unsere Website weiter besuchen können.\n\nWir verwenden Cookies und andere Technologien auf unserer Website. Einige von ihnen sind essenziell, während andere uns helfen, diese Website und Ihre Erfahrung zu verbessern.',
       accept_all: 'Alle akzeptieren',
-      reject_all: 'Nur essenzielle Cookies akzeptieren',
+      reject_all: 'Nur notwendige',
       accept_selected: 'Speichern',
-      settings: 'Individuelle Datenschutzeinstellungen',
+      settings: 'Einstellungen',
       privacy_policy: 'Datenschutzerklärung',
       imprint: 'Impressum',
     },
@@ -53,9 +53,9 @@ const DEFAULT_CONFIG = {
       title: 'Privacy Preference',
       description: 'We need your consent before you can continue visiting our website.\n\nWe use cookies and other technologies on our website. Some of them are essential, while others help us improve this website and your experience.',
       accept_all: 'Accept all',
-      reject_all: 'Accept essential cookies only',
+      reject_all: 'Reject all',
       accept_selected: 'Save',
-      settings: 'Individual privacy settings',
+      settings: 'Settings',
       privacy_policy: 'Privacy Policy',
       imprint: 'Imprint',
     },
@@ -547,7 +547,7 @@ const CookieBannerDesigner: React.FC<CookieBannerDesignerProps> = ({
                             {config.texts?.de?.accept_all || 'Alle akzeptieren'}
                           </button>
                           <button className="px-3 py-2 text-xs font-medium rounded-md border-2" style={{ borderColor: config.primary_color, color: config.primary_color }}>
-                            {config.texts?.de?.reject_all || 'Nur essenziell'}
+                            {config.texts?.de?.reject_all || 'Nur notwendige'}
                           </button>
                         </div>
                         {config.show_branding !== false && (

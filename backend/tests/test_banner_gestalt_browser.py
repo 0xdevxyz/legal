@@ -287,6 +287,48 @@ class TestGleichwertigeKnoepfe:
             ctx.close()
 
 
+ZEILEN_JS = """(sel) => {
+  const e = document.querySelector(sel); const r = document.createRange(); r.selectNodeContents(e);
+  const oben = new Set(Array.from(r.getClientRects()).filter(q => q.width > 0).map(q => Math.round(q.top)));
+  return { text: e.textContent.trim(), zeilen: oben.size, h: Math.round(e.getBoundingClientRect().height) };
+}"""
+
+
+class TestKurzeKnopftexte:
+    """Daniel, 04.12.2026: "Nur essenzielle Cookies akzeptieren" brach bei 375 px auf
+    drei Zeilen um und nahm der Dienstliste im Fenster den Platz. Die Vorgabe ist
+    jetzt kurz; jeder Knopf steht auch am kleinsten Handy auf einer Zeile."""
+
+    @pytest.mark.parametrize("breite,hoehe", [(390, 844), (375, 667), (360, 640)])
+    def test_jeder_knopf_steht_auf_einer_zeile(self, umgebung, breite, hoehe):
+        page, ctx, _ = _seite(umgebung, name="sauber", breite=breite, hoehe=hoehe)
+        try:
+            banner = {sel: page.evaluate(ZEILEN_JS, sel)
+                      for sel in ("#complyo-accept-all", "#complyo-reject-all", "#complyo-settings")}
+            assert banner["#complyo-reject-all"]["text"] == "Nur notwendige", banner
+            assert banner["#complyo-settings"]["text"] == "Einstellungen", banner
+            assert all(m["zeilen"] == 1 for m in banner.values()), banner
+            _oeffne(page)
+            fenster = {sel: page.evaluate(ZEILEN_JS, sel)
+                       for sel in ("#cps-accept-all", "#cps-reject-all", "#cps-save")}
+            assert fenster["#cps-reject-all"]["text"] == "Nur notwendige", fenster
+            assert all(m["zeilen"] == 1 for m in fenster.values()), fenster
+            liste = page.evaluate(
+                "() => Math.round(document.querySelector('#complyo-settings-modal .cps-content').getBoundingClientRect().height)")
+            assert liste >= hoehe * 0.3, f"Dienstliste nur {liste} px hoch bei {breite}x{hoehe}"
+        finally:
+            ctx.close()
+
+    def test_eigener_text_des_kunden_bleibt_stehen(self, umgebung):
+        eigen = {"de": {"reject_all": "Ohne Cookies weiter", "settings": "Mehr erfahren"}}
+        page, ctx, _ = _seite(umgebung, name="sauber", texts=eigen)
+        try:
+            assert page.evaluate(ZEILEN_JS, "#complyo-reject-all")["text"] == "Ohne Cookies weiter"
+            assert page.evaluate(ZEILEN_JS, "#complyo-settings")["text"] == "Mehr erfahren"
+        finally:
+            ctx.close()
+
+
 class TestReiter:
     def test_nur_kategorien_mit_inhalt_bekommen_einen_reiter(self, umgebung):
         page, ctx, _ = _seite(umgebung, name="sauber")
