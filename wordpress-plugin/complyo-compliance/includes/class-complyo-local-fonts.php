@@ -203,7 +203,10 @@ class Complyo_Local_Fonts {
             $local = $this->local_css_for($src);
             if ($local) {
                 $styles->registered[$handle]->src = $local;
-            } else {
+            } elseif (in_array($handle, (array) $styles->queue, true)) {
+                // Nur Eingereihtes: WordPress registriert Admin- und Editor-Schriften
+                // (open-sans, wp-editor-font) auch im Frontend. Als Abhaengigkeit
+                // geladene Schriften reiht filter_style_tag beim Ausgeben ein.
                 $queue[] = $src;
             }
         }
@@ -440,16 +443,15 @@ class Complyo_Local_Fonts {
     }
 
     private function write_file($path, $contents) {
-        // Bevorzugt WP_Filesystem, Fallback file_put_contents.
-        global $wp_filesystem;
-        if (empty($wp_filesystem)) {
-            require_once ABSPATH . 'wp-admin/includes/file.php';
-            WP_Filesystem();
+        // Direkt schreiben: Ziel ist der Upload-Ordner, der dem Webserver gehoert.
+        // WP_Filesystem waehlt bei fremdem Dateibesitz (gehaertete Installationen)
+        // FTP, verbindet ohne Zugangsdaten nicht und laesst FS_CHMOD_FILE undefiniert:
+        // Das brach die Verarbeitung im Cron mit einem Fatal Error ab.
+        if (false === @file_put_contents($path, $contents, LOCK_EX)) {
+            return false;
         }
-        if ($wp_filesystem) {
-            return $wp_filesystem->put_contents($path, $contents, FS_CHMOD_FILE);
-        }
-        return false !== @file_put_contents($path, $contents);
+        @chmod($path, defined('FS_CHMOD_FILE') ? FS_CHMOD_FILE : 0644);
+        return true;
     }
 
     private function desktop_ua() {
