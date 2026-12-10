@@ -81,20 +81,46 @@ class Complyo_Local_Fonts {
         return $host === 'fonts.googleapis.com';
     }
 
-    /** Protokollrelative Adressen (//fonts.googleapis.com/…) wie https behandeln, Entitäten auflösen. */
+    /**
+     * Schlüssel einer Google-Fonts-Adresse: protokollrelative Adressen (//fonts.googleapis.com/…)
+     * wie https behandeln, Entitäten auflösen und den von WordPress angehängten Parameter ver
+     * entfernen. Google wertet ver nicht aus; WordPress setzt dort oft die WP-Version ein, und mit
+     * ihr im Schlüssel fiele die lokale Kopie nach jedem WP-Update weg (Autoptimize oder andere
+     * Font-Entferner löschen den Google-Link dann, bis der Cron neu geladen hat).
+     */
     private function norm($url) {
         $url = html_entity_decode((string) $url);
         if (strpos($url, '//') === 0) {
             $url = 'https:' . $url;
         }
-        return $url;
+        $url = preg_replace('/([?&])ver=[^&#]*&?/', '$1', $url);
+        return rtrim($url, '?&');
     }
 
-    /** Liefert die lokale CSS-URL für eine googleapis-URL, falls bereits lokalisiert. */
+    /**
+     * Liefert die lokale CSS-URL für eine googleapis-URL, falls bereits lokalisiert.
+     * Schema passend zur laufenden Anfrage: Die Verarbeitung läuft im Cron oder auf der
+     * Kommandozeile, wo is_ssl() falsch ist und wp_upload_dir() bei Seiten hinter einem
+     * TLS-Proxy http:// liefert; auf einer https-Seite sperrt der Browser das als Mixed Content.
+     */
     private function local_css_for($url) {
         $map = get_option(self::OPTION_MAP, array());
-        $url = $this->norm($url);
-        return isset($map[$url]) ? $map[$url] : null;
+        if (!is_array($map) || empty($map)) {
+            return null;
+        }
+        $key = $this->norm($url);
+        if (isset($map[$key])) {
+            return set_url_scheme($map[$key]);
+        }
+        // Ältere Einträge tragen noch ver im Schlüssel, und dieselbe Adresse kommt je nach Weg
+        // kodiert (Allura%3Aregular) oder roh (Allura:regular) an: dekodiert vergleichen.
+        $vergleich = rawurldecode($key);
+        foreach ($map as $k => $v) {
+            if (rawurldecode($this->norm($k)) === $vergleich) {
+                return set_url_scheme($v);
+            }
+        }
+        return null;
     }
 
     // =========================================================================
@@ -120,19 +146,18 @@ class Complyo_Local_Fonts {
             return $html;
         }
 
-        $map      = get_option(self::OPTION_MAP, array());
         $newly    = array();
 
         // 1) <link rel="stylesheet" href="https://fonts.googleapis.com/…">
         $html = preg_replace_callback(
             '#<link\b[^>]*href=(["\'])((?:https?:)?//fonts\.googleapis\.com/[^"\']+)\1[^>]*>#i',
-            function ($m) use ($map, &$newly) {
-                $url = $this->norm($m[2]);
-                if (isset($map[$url])) {
+            function ($m) use (&$newly) {
+                $local = $this->local_css_for($m[2]);
+                if ($local) {
                     // href auf lokale Kopie umbiegen, media-Reste belassen
-                    return str_replace($m[2], esc_url($map[$url]), $m[0]);
+                    return str_replace($m[2], esc_url($local), $m[0]);
                 }
-                $newly[$url] = true;
+                $newly[$this->norm($m[2])] = true;
                 return $m[0]; // unverändert lassen, bis lokalisiert
             },
             $html
@@ -285,6 +310,7 @@ class Complyo_Local_Fonts {
         if (!$this->is_google_fonts_css($url)) {
             return false;
         }
+        $url = $this->norm($url);
 
         // Mit Desktop-User-Agent anfragen → Google liefert woff2-@font-face.
         $resp = wp_remote_get($url, array(
@@ -304,12 +330,13 @@ class Complyo_Local_Fonts {
         }
 
         $fonts_dir = trailingslashit($this->base_dir()) . 'files';
-        $fonts_url = trailingslashit($this->base_url()) . 'files';
 
         // Alle url(...)-Verweise auf gstatic-Fontdateien herunterladen + ersetzen.
+        // Relativ zum CSS (css/ und files/ liegen nebeneinander): so hängt die Adresse weder
+        // vom Schema noch vom Host ab, unter dem die Verarbeitung lief.
         $css = preg_replace_callback(
             '#url\(\s*([\'"]?)(https?://fonts\.gstatic\.com/[^\)\'"\s]+)\1\s*\)#i',
-            function ($m) use ($fonts_dir, $fonts_url) {
+            function ($m) use ($fonts_dir) {
                 $remote = $m[2];
                 $ext    = pathinfo(wp_parse_url($remote, PHP_URL_PATH), PATHINFO_EXTENSION);
                 $ext    = preg_replace('/[^a-z0-9]/i', '', $ext) ?: 'woff2';
@@ -326,7 +353,7 @@ class Complyo_Local_Fonts {
                         return $m[0];
                     }
                 }
-                return "url('" . trailingslashit($fonts_url) . $name . "')";
+                return "url('../files/" . $name . "')";
             },
             $css
         );
