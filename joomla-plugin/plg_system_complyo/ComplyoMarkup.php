@@ -58,6 +58,9 @@ class ComplyoMarkup
                 '#static\.zdassets\.com#i',
                 '#embed\.tawk\.to#i',
                 '#client\.crisp\.chat#i',
+                // Google Maps JavaScript API (Themes und Kartenplugins binden sie als <script src> ein)
+                '#maps\.googleapis\.com/maps/api/js#i',
+                '#maps\.google\.com/maps/api/js#i',
             ),
         );
     }
