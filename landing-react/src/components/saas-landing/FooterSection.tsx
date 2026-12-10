@@ -62,7 +62,10 @@ export default function FooterSection() {
 
         <div className="border-t border-gray-200 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs">© {new Date().getFullYear()} Complyo. Alle Rechte vorbehalten.</p>
-          <p className="text-xs">Made with ♥ in Germany</p>
+          <p className="text-xs">
+            <a href="https://loqal.io/" className="hover:text-gray-900 transition-colors">Webdesign: loqal</a>
+            <span aria-hidden="true"> · </span>Made with ♥ in Germany
+          </p>
         </div>
       </div>
     </footer>
