@@ -10,12 +10,9 @@ import {
 } from 'lucide-react';
 import apiClient from '@/lib/api';
 import { PageContainer, PageHeader } from '@/components/dashboard/PageShell';
+import { TARIF_NAMEN } from '@/lib/tarifnamen';
 
-const PLAN_LABELS: Record<string, string> = {
-  free: 'Kostenlos', single: 'Einzelne Säule', pro: 'Pro-Paket',
-  agency: 'Agentur', expert: 'Expertenservice', update: 'Updateservice', monitor: 'Monitoring',
-  unknown: 'Unbekannt',
-};
+const PLAN_LABELS = TARIF_NAMEN;
 
 const MODULE_META: Record<string, { label: string; icon: React.ElementType }> = {
   cookie:        { label: 'Cookie & DSGVO',   icon: Shield },
@@ -140,8 +137,12 @@ export default function SubscriptionPage() {
         setActivatedPlanName(PLAN_LABELS[planKey] ?? planKey);
         setActivationSuccess(true);
         await updateSession();
-        await loadSubscriptionStatus();
-        router.replace('/subscription', { scroll: false } as any);
+        // Nach bestaetigter Zahlung direkt zur Einrichtung (11.12.2026): Die
+        // erste Kaeuferin blieb auf dieser Seite stehen, der einzige Weg weiter
+        // war ein kleiner Link ganz unten, und sie hat nie eine Website
+        // eingetragen. Das Dashboard zeigt die Bestaetigung und oeffnet bei
+        // neuen Konten den Assistenten direkt bei der Website-Eingabe.
+        router.replace(`/?kauf=${encodeURIComponent(planKey)}`);
       } else if (attempt < MAX_RETRIES) {
         console.warn(`[verify-checkout] Plan noch nicht aktiviert, Versuch ${attempt}/${MAX_RETRIES} — retry in ${RETRY_INTERVAL_MS / 1000}s`);
         retryTimerRef.current = setTimeout(() => {

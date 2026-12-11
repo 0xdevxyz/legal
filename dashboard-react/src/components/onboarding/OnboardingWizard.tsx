@@ -10,10 +10,14 @@ import type { ComplianceIssue } from '@/types/api';
 
 interface OnboardingWizardProps {
   onComplete: () => void;
+  /** Tarifname nach bestaetigter Zahlung: dann direkt zur Website-Eingabe. */
+  nachKauf?: string | null;
 }
 
-export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete }) => {
-  const [step, setStep] = useState(0);
+export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete, nachKauf }) => {
+  // Nach einem Kauf ist die Vorstellung ueberfluessig: Der Assistent beginnt
+  // bei der Website-Eingabe, denn ohne Website misst complyo nichts.
+  const [step, setStep] = useState(nachKauf ? 1 : 0);
   const [url, setUrl] = useState('');
   const [urlValid, setUrlValid] = useState(false);
   const [urlError, setUrlError] = useState('');
@@ -440,6 +444,15 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete }
         {/* Step 1: Welcome & URL Input */}
         {step === 1 && (
           <div className="bg-white rounded-2xl shadow-2xl p-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {nachKauf && (
+              <div role="status" className="mb-6 flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+                <CheckCircle className="w-5 h-5 shrink-0 text-green-700" aria-hidden="true" />
+                <span>
+                  Zahlung bestätigt, Ihr Tarif <strong>{nachKauf}</strong> ist aktiv.
+                  Als Nächstes tragen Sie Ihre Website ein, die erste Prüfung startet sofort.
+                </span>
+              </div>
+            )}
             {/* Step indicator */}
             <div className="flex items-center justify-center gap-2 mb-6">
               {[1,2,3].map(s => (
@@ -518,6 +531,18 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete }
                 <Sparkles className="w-5 h-5" />
                 Website jetzt prüfen
                 <ArrowRight className="w-5 h-5" />
+              </button>
+
+              {/* Ausweg auch hier: Wer nach dem Kauf direkt in diesem Schritt
+                  landet, hat die Vorstellung mit ihrem Ueberspringen-Knopf nie
+                  gesehen. Die Einrichtungs-Karte auf dem Dashboard fuehrt
+                  spaeter zum Eingabefeld fuer die Website. */}
+              <button
+                type="button"
+                onClick={handleSkip}
+                className="w-full py-2 text-sm text-gray-600 hover:text-gray-900 transition-colors"
+              >
+                Später einrichten
               </button>
 
               <p className="text-center text-sm text-gray-500">
