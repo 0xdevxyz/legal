@@ -176,8 +176,14 @@ class LegalChangeMonitor:
             return changes
 
         except Exception as e:
+            # Weiterwerfen, nicht `return []`. Bis 11.12.2026 sah ein
+            # KI-Ausfall hier aus wie "heute nichts Neues": der Cron schrieb
+            # elf Tage lang status='completed' mit 0 Treffern, der naechste
+            # Lauf setzte am Zeitpunkt des Fehllaufs auf, und die News
+            # dazwischen wurden nie ausgewertet. Beide Aufrufer
+            # (Cron, Admin-Route) schreiben bei einer Ausnahme 'failed'.
             logger.error(f"❌ Legal change monitoring failed: {e}")
-            return []
+            raise
 
     async def _fetch_news_since_last_run(self) -> List[Dict[str, Any]]:
         """
@@ -238,6 +244,15 @@ class LegalChangeMonitor:
         """
         if not self.db_pool:
             return {"skipped": True, "reason": "no db_pool"}
+
+        # Standard: aus. Eine automatische Neufassung ersetzt die aktive
+        # Fassung eines Kunden-Rechtstexts ohne dessen Freigabe, ausgeloest
+        # durch die Einstufung eines Sprachmodells ("high"/"critical"). Das
+        # widerspricht den AGB (Vorlagen, Freigabe durch den Kunden). Bis die
+        # Neufassung als Entwurf mit Freigabe gebaut ist, bleibt sie
+        # abgeschaltet (Abgleich Versprechen/Tatsachen 11.12.2026, C8).
+        if os.getenv("RECHTSTEXT_AUTO_NEUFASSUNG", "nein").strip().lower() not in ("ja", "true", "1"):
+            return {"skipped": True, "reason": "automatische Neufassung abgeschaltet"}
 
         try:
             from legal_text_generator import get_legal_text_generator
@@ -582,7 +597,7 @@ Antworte im JSON-Format:
         import ki_zugang
 
         antwort = await ki_zugang.chat(
-            model=os.getenv("OPENROUTER_LEGAL_MODEL", "anthropic/claude-sonnet-4.5"),
+            model=os.getenv("OPENROUTER_LEGAL_MODEL") or ki_zugang.MODELL_TEXT,
             messages=[
                 {
                     "role": "system",

@@ -67,7 +67,13 @@ USD_EUR_KURS = float(os.getenv("COMPLYO_USD_EUR_KURS", "0.92"))
 # Rechnung ohne Deckel.
 PREISE_USD_JE_TOKEN = {
     "anthropic/claude-haiku-4.5": {"prompt": 0.000001, "completion": 0.000005},
+    # Nachgetragen 11.12.2026 (OpenRouter-Preisliste am selben Tag abgefragt),
+    # als das Textmodell auf Sonnet 5.5 wechselte, siehe ki_zugang.py.
+    "anthropic/claude-sonnet-5.5": {"prompt": 0.000002, "completion": 0.00001},
+    "anthropic/claude-sonnet-5": {"prompt": 0.000002, "completion": 0.00001},
+    "anthropic/claude-sonnet-4.6": {"prompt": 0.000003, "completion": 0.000015},
     "anthropic/claude-3.7-sonnet:beta": {"prompt": 0.000003, "completion": 0.000015},
+    "anthropic/claude-3.7-sonnet": {"prompt": 0.000003, "completion": 0.000015},
     "anthropic/claude-3.5-sonnet": {"prompt": 0.000003, "completion": 0.000015},
     "anthropic/claude-sonnet-4.5": {"prompt": 0.000003, "completion": 0.000015},
     "anthropic/claude-sonnet-4-20250514": {"prompt": 0.000003, "completion": 0.000015},

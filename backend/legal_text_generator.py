@@ -87,6 +87,7 @@ def aktuelle_gesetzesnamen(html: str) -> str:
 
 from third_country_clause import build_third_country_clause
 from compliance_engine import ai_budget
+import ki_zugang
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +347,7 @@ class LegalTextGenerator:
     """
 
     OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-    MODEL = "anthropic/claude-sonnet-4.5"
+    MODEL = ki_zugang.MODELL_TEXT  # Name steht in ki_zugang.py
     TEMPLATE_VERSION = "1.0"
 
     def __init__(self, db_pool: asyncpg.Pool):
@@ -721,8 +722,23 @@ class LegalTextGenerator:
             "HTTP-Referer": "https://complyo.de",
             "X-Title": "Complyo Legal Text Generator",
         }
+        # Liefert der Anbieter das Modell nicht (mehr), das naechste der Kette
+        # nehmen statt den UNFERTIG-Platzhalter auszugeben. Am 01.12.2026 fiel
+        # Sonnet 4.5 so weg, und der Generator stand elf Tage.
+        for modell in ki_zugang.TEXT_RUECKFALLKETTE:
+            html = await self._call_ai_modell(prompt, modell, headers, user_id)
+            if html is not None:
+                return html
+        logger.error("Kein Modell der Rueckfallkette liefert, Rechtstext bleibt unfertig")
+        return self._fallback_template(prompt)
+
+    async def _call_ai_modell(self, prompt: str, modell: str, headers: Dict[str, str],
+                              user_id=None) -> Optional[str]:
+        """Ein Versuch mit einem Modell. None heisst: Modell nicht lieferbar,
+        naechstes versuchen. Jeder andere Fehler ergibt wie bisher den
+        Platzhalter."""
         payload = {
-            "model": self.MODEL,
+            "model": modell,
             "messages": [
                 {
                     "role": "system",
@@ -747,13 +763,15 @@ class LegalTextGenerator:
             ) as resp:
                 if resp.status != 200:
                     err = await resp.text()
-                    logger.error(f"OpenRouter Fehler {resp.status}: {err}")
+                    logger.error(f"OpenRouter Fehler {resp.status} ({modell}): {err}")
+                    if ki_zugang.modell_nicht_lieferbar(resp.status, err):
+                        return None
                     return self._fallback_template(prompt)
                 data = await resp.json()
                 _nutzung = data.get("usage") or {}
                 await ai_budget.kosten_buchen(
                     user_id,
-                    ai_budget.kosten_eur(self.MODEL,
+                    ai_budget.kosten_eur(modell,
                                          _nutzung.get("prompt_tokens", 0),
                                          _nutzung.get("completion_tokens", 0)),
                 )
@@ -864,6 +882,18 @@ class LegalTextGenerator:
                 f"type={doc_type.value}): {', '.join(placeholders)} — Generierung abgebrochen"
             )
             raise UnvollstaendigeAngabenError(placeholders)
+
+        if 'data-document-status="incomplete"' in (html_content or ""):
+            # Der UNFERTIG-Platzhalter (KI-Ausfall) wird angezeigt, aber nie
+            # gespeichert. Bis 11.12.2026 lief er durch dieselbe Speicherung
+            # wie ein echter Text: die bisher aktive Fassung wurde abgeloest
+            # und der Platzhalter stand als 'active' in der Datenbank. Ein
+            # Ausfall des Anbieters darf keinem Kunden den Rechtstext nehmen.
+            logger.error(
+                f"ALARM Rechtstext nicht erzeugt (user={user_id}, type={doc_type.value}): "
+                f"KI-Ausfall, Platzhalter wird nicht gespeichert, aktive Fassung bleibt"
+            )
+            return None
 
         missing_markers = validate_document_content(doc_type, html_content)
         if missing_markers:

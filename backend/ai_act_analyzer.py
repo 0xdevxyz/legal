@@ -9,6 +9,7 @@ import httpx
 from typing import Dict, List, Optional, Any
 from pydantic import BaseModel
 from compliance_engine import ai_budget
+import ki_zugang as _ki_zugang
 
 class AISystem(BaseModel):
     """AI System Model"""
@@ -578,7 +579,7 @@ WICHTIG:
         
         return prompt
     
-    async def _call_ai_api(self, prompt: str, model: str = "anthropic/claude-3.5-sonnet",
+    async def _call_ai_api(self, prompt: str, model: str = _ki_zugang.MODELL_TEXT,
                            user_id=None, plan_type: str = "free") -> str:
         """
         Call OpenRouter API with Claude

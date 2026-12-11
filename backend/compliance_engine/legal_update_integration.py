@@ -261,30 +261,54 @@ class LegalUpdateIntegration:
             return False
 
     async def create_scan_notification_for_users(
-        self, 
+        self,
         update_id: int,
         affected_categories: List[str]
-    ):
+    ) -> int:
         """
-        Erstellt Benachrichtigungen für User, deren letzte Scans von einem Update betroffen sind
-        
-        Args:
-            update_id: ID des Legal Updates
-            affected_categories: Betroffene Compliance-Kategorien
+        Legt Benachrichtigungen zu einem Rechts-Update an: hoechstens EINE je
+        Konto, und nur wenn das Update einer Regel des Pflichtenkatalogs
+        zugeordnet werden kann.
+
+        Stand bis 11.12.2026: je Update eine Zeile je aktiver Website, ohne
+        jeden Filter. Gemessen im einzigen Konto mit aktiven Websites (17
+        Stueck): 2.331 Zeilen "neu scannen noetig", Glocke 494, davon 488 zu
+        laengst archivierten Updates. Ein Sprachmodell erzeugt rund 50 Updates
+        im Monat aus Kanzlei-Blogs; die meisten betreffen keinen Betrieb. Eine
+        Glocke, die alles meldet, meldet nichts.
+
+        Die Zuordnung nutzt dieselbe deterministische Funktion wie der
+        Pflichten-Report (`pflichten_events.map_update_to_rules`), kein
+        Sprachmodell. Die Rescan-Markierung der Websites (Schritt 3 der
+        Pipeline) bleibt davon unberuehrt.
+
+        Returns:
+            Anzahl neu angelegter Benachrichtigungen.
         """
         try:
+            from pflichten_events import map_update_to_rules
+
             async with self.db_pool.acquire() as conn:
-                # Finde User mit aktiven Websites und kürzlichem Scan-Verlauf.
-                # WICHTIG: tracked_websites.id ist UUID, scan_history.website_id ist
-                # INTEGER -> ein direkter Join tw.id = sh.website_id schlägt mit
-                # "operator does not exist: uuid = integer" fehl. Stattdessen wird die
-                # Scan-Aktualität über die (integer) user_id per EXISTS geprüft.
-                users_to_notify = await conn.fetch("""
-                    SELECT DISTINCT
-                        u.id   as user_id,
-                        u.email,
-                        tw.id  as website_id,
-                        tw.url
+                update = await conn.fetchrow(
+                    "SELECT title, description, update_type FROM legal_updates WHERE id = $1",
+                    update_id,
+                )
+                if not update:
+                    return 0
+                regeln = map_update_to_rules(
+                    update["title"], update["description"], update["update_type"]
+                )
+                if not regeln:
+                    logger.info(
+                        f"Legal Update #{update_id}: keiner Katalogregel zugeordnet, "
+                        f"keine Benachrichtigung"
+                    )
+                    return 0
+
+                # tracked_websites.id ist UUID, scan_history.website_id INTEGER:
+                # die Scan-Aktualitaet wird deshalb ueber user_id geprueft.
+                konten = await conn.fetch("""
+                    SELECT DISTINCT u.id AS user_id
                     FROM users u
                     JOIN tracked_websites tw ON tw.user_id = u.id
                     WHERE tw.status = 'active'
@@ -295,20 +319,32 @@ class LegalUpdateIntegration:
                       )
                     ORDER BY u.id
                 """)
-                
-                # Erstelle Notifications
-                for user in users_to_notify:
-                    await conn.execute("""
-                        INSERT INTO user_legal_notifications 
+
+                angelegt = 0
+                for konto in konten:
+                    # website_id bleibt NULL (die Meldung gilt dem Konto). Der
+                    # UNIQUE-Constraint greift bei NULL nicht, daher NOT EXISTS.
+                    ergebnis = await conn.execute("""
+                        INSERT INTO user_legal_notifications
                         (user_id, legal_update_id, website_id, notification_type, is_read)
-                        VALUES ($1, $2, $3, 'rescan_required', FALSE)
-                        ON CONFLICT DO NOTHING
-                    """, user['user_id'], update_id, user['website_id'])
-                
-                logger.info(f"✅ {len(users_to_notify)} User über Legal Update #{update_id} benachrichtigt")
-                
+                        SELECT $1, $2, NULL, 'rescan_required', FALSE
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM user_legal_notifications
+                            WHERE user_id = $1 AND legal_update_id = $2
+                        )
+                    """, konto['user_id'], update_id)
+                    if str(ergebnis).endswith("1"):
+                        angelegt += 1
+
+                logger.info(
+                    f"Legal Update #{update_id} (Regeln: {', '.join(regeln)}): "
+                    f"{angelegt} Konten benachrichtigt"
+                )
+                return angelegt
+
         except Exception as e:
             logger.error(f"❌ Fehler bei Benachrichtigungen: {e}")
+            return 0
 
     # ------------------------------------------------------------------
     # NEW: Full pipeline for a single legal_update entry
@@ -394,8 +430,8 @@ class LegalUpdateIntegration:
                         f"process_new_legal_update #{update_id}: Duplikat — keine Notifications"
                     )
                 else:
-                    await self.create_scan_notification_for_users(update_id, affected_categories)
-                    result["notifications_queued"] = websites_flagged
+                    angelegt = await self.create_scan_notification_for_users(update_id, affected_categories)
+                    result["notifications_queued"] = angelegt if isinstance(angelegt, int) else 0
 
             logger.info(
                 f"process_new_legal_update #{update_id}: "

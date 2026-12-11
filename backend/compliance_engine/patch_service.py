@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 class AIModel(str, Enum):
     """Verfügbare AI-Modelle"""
-    CLAUDE_SONNET = "anthropic/claude-sonnet-4-20250514"  # veraltet/abgeschaltet – nicht mehr primär
+    CLAUDE_SONNET = "anthropic/claude-sonnet-5.5"  # Textmodell, siehe ki_zugang.MODELL_TEXT
     CLAUDE_HAIKU = "anthropic/claude-haiku-4.5"  # aktuelles Haiku (OpenRouter), jetzt Primärmodell
     GPT4_TURBO = "openai/gpt-4-turbo-preview"
     GPT4O = "openai/gpt-4o"

@@ -24,6 +24,7 @@ from typing import Dict, List, Any, Optional
 from enum import Enum
 from dataclasses import dataclass, asdict, field
 from compliance_engine import ai_budget
+import ki_zugang as _ki_zugang
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +147,7 @@ class AILegalClassifier:
     def __init__(self, openrouter_api_key: str = None):
         self.api_key = openrouter_api_key or os.getenv("OPENROUTER_API_KEY")
         self.base_url = "https://openrouter.ai/api/v1/chat/completions"
-        self.model = "anthropic/claude-3.7-sonnet:beta"  # ✅ Aktuelles funktionierendes Modell
+        self.model = _ki_zugang.MODELL_TEXT  # Name steht in ki_zugang.py
         
         logger.info("🤖 AI Legal Classifier initialized")
     

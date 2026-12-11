@@ -39,6 +39,64 @@ from compliance_engine import ai_budget
 logger = logging.getLogger(__name__)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+# ---------------------------------------------------------------------------
+# Modellnamen stehen HIER und nirgends sonst.
+#
+# Am 01.12.2026 hoerte `anthropic/claude-sonnet-4.5` ueber das Konto auf zu
+# antworten (HTTP 404, "No allowed providers": nur noch Bedrock liefert es,
+# das Konto laesst Bedrock nicht zu). Der Name stand fest in sieben Dateien.
+# Folge: elf Tage lang kein Rechts-Update, kein erzeugter Rechtstext, und
+# niemand hat es gemerkt, weil jede Stelle ihren Fehlschlag fuer sich
+# verschluckte. Gemessen am 11.12.2026 per Kurzprobe im Container: Sonnet 5.5,
+# Sonnet 5, Sonnet 4.6, Haiku 5.5 und Haiku 4.5 antworten; Sonnet 4.5, 3.7,
+# 3.5 und `claude-sonnet-4-20250514` nicht.
+#
+# Wer ein Modell braucht, nimmt MODELL_TEXT (Rechtstexte, Auswertung von
+# Rechtsquellen) oder MODELL_SCHNELL (Massenarbeit im Scan). Liefert der
+# Anbieter ein Modell nicht mehr, geht `chat()` die Rueckfallkette weiter,
+# statt still zu scheitern.
+# ---------------------------------------------------------------------------
+MODELL_TEXT = os.getenv("COMPLYO_TEXT_MODEL", "anthropic/claude-sonnet-5.5")
+MODELL_SCHNELL = os.getenv("COMPLYO_SCHNELL_MODEL", "anthropic/claude-haiku-4.5")
+TEXT_RUECKFALLKETTE: List[str] = list(dict.fromkeys(
+    [MODELL_TEXT, "anthropic/claude-sonnet-5", "anthropic/claude-sonnet-4.6", MODELL_SCHNELL]
+))
+
+# Namen, die der Anbieter nicht mehr bedient. Wer sie noch uebergibt (alte
+# Umgebungsvariable, uebersehene Stelle), bekommt das Textmodell.
+ABGELOEST = {
+    "anthropic/claude-sonnet-4.5",
+    "anthropic/claude-3.7-sonnet",
+    "anthropic/claude-3.7-sonnet:beta",
+    "anthropic/claude-3.5-sonnet",
+    "anthropic/claude-sonnet-4-20250514",
+}
+
+
+def modell_aufloesen(model: str) -> str:
+    """Abgeloeste Modellnamen auf das aktuelle Textmodell abbilden."""
+    return MODELL_TEXT if model in ABGELOEST else model
+
+
+def modell_nicht_lieferbar(status: int, text: str) -> bool:
+    """Erkennt die Antwort 'dieses Modell gibt es fuer dich nicht (mehr)'.
+
+    Bewusst eng: 404 ("No allowed providers", "No endpoints found") und 400
+    mit "not a valid model". Ein 429, 402 oder 5xx ist kein Grund, das Modell
+    zu wechseln.
+    """
+    t = (text or "").lower()
+    if status == 404:
+        return True
+    return status == 400 and "not a valid model" in t
+
+
+def rueckfall_nach(model: str) -> List[str]:
+    """Die Modelle, die nach `model` noch versucht werden."""
+    if model in TEXT_RUECKFALLKETTE:
+        return TEXT_RUECKFALLKETTE[TEXT_RUECKFALLKETTE.index(model) + 1:]
+    return []
 EMBEDDING_URL = "https://openrouter.ai/api/v1/embeddings"
 
 # Prometheus-Zaehler, fail-open ohne metrics-Modul (wie an den bisherigen
@@ -70,6 +128,9 @@ class KIAntwort:
     fehler: Optional[str] = None
     dauer_ms: int = 0
     rohdaten: Dict[str, Any] = field(default_factory=dict)
+    # True, wenn der Anbieter das Modell nicht (mehr) liefert. Nur dann geht
+    # `chat()` die Rueckfallkette weiter.
+    modell_fehlt: bool = False
 
     @property
     def tokens(self) -> int:
@@ -91,7 +152,28 @@ def _kopfzeilen(zweck: str) -> Dict[str, str]:
     }
 
 
-async def chat(
+async def chat(*, model: str, **kw) -> "KIAntwort":
+    """Ein Modellaufruf, gedeckelt und gebucht, mit Rueckfall auf das naechste
+    Modell der Kette, wenn der Anbieter das gewuenschte nicht (mehr) liefert.
+
+    Parameter wie `_chat_einmal`.
+    """
+    model = modell_aufloesen(model)
+    antwort = await _chat_einmal(model=model, **kw)
+    if antwort.erfolg or not antwort.modell_fehlt:
+        return antwort
+    for ersatz in rueckfall_nach(model):
+        logger.error(
+            f"KI-Modell {model} wird nicht geliefert ({antwort.fehler}); "
+            f"Rueckfall auf {ersatz}. Modellnamen in ki_zugang.py pruefen."
+        )
+        antwort = await _chat_einmal(model=ersatz, **kw)
+        if antwort.erfolg or not antwort.modell_fehlt:
+            return antwort
+    return antwort
+
+
+async def _chat_einmal(
     *,
     model: str,
     messages: List[Dict[str, str]],
@@ -135,6 +217,7 @@ async def chat(
 
     begonnen = time.time()
     letzter_fehler = "unbekannt"
+    modell_fehlt = False
 
     for versuch in range(max(1, versuche)):
         try:
@@ -188,10 +271,13 @@ async def chat(
                         continue
 
                     letzter_fehler = f"HTTP {antwort.status}"
+                    fehlertext = ""
                     try:
-                        letzter_fehler += f": {(await antwort.text())[:200]}"
+                        fehlertext = (await antwort.text())[:200]
+                        letzter_fehler += f": {fehlertext}"
                     except Exception:
                         pass
+                    modell_fehlt = modell_nicht_lieferbar(antwort.status, fehlertext)
                     break
 
         except Exception as e:
@@ -209,6 +295,7 @@ async def chat(
         modell=model,
         fehler=letzter_fehler,
         dauer_ms=int((time.time() - begonnen) * 1000),
+        modell_fehlt=modell_fehlt,
     )
 
 

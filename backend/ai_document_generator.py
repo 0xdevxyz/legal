@@ -10,6 +10,7 @@ from typing import Dict, Any
 from datetime import datetime
 import logging
 from compliance_engine import ai_budget
+import ki_zugang as _ki_zugang
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +19,7 @@ class AIDocumentGenerator:
         self.db_pool = db_pool
         self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
         self.openrouter_url = "https://openrouter.ai/api/v1/chat/completions"
-        self.model = "anthropic/claude-3.5-sonnet"  # Best model for legal documents
+        self.model = _ki_zugang.MODELL_TEXT  # Name steht in ki_zugang.py
         
         if not self.openrouter_api_key:
             logger.warning("⚠️ OPENROUTER_API_KEY not set - AI document generation disabled")

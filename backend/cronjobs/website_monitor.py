@@ -250,16 +250,29 @@ async def _benachrichtige(conn, site: dict, alt: Optional[float], neu: float, kr
         return
 
     try:
-        await conn.execute(
+        typ = "score_drop" if verschlechtert else "critical_increase"
+        # Eine offene Meldung je Website und Art genuegt. Bis 11.12.2026 kam
+        # bei jedem Lauf eine neue Zeile dazu (281 mal "mehr kritische
+        # Befunde" in einem Konto). Besteht schon eine ungelesene, wird nur
+        # ihr Datum erneuert.
+        erneuert = await conn.execute(
             """
-            INSERT INTO user_legal_notifications
-                (user_id, website_id, notification_type, created_at)
-            VALUES ($1, $2, $3, now())
+            UPDATE user_legal_notifications
+            SET created_at = now()
+            WHERE user_id = $1 AND website_id = $2 AND notification_type = $3
+              AND legal_update_id IS NULL AND is_read = FALSE
             """,
-            site["user_id"],
-            site["id"],
-            "score_drop" if verschlechtert else "critical_increase",
+            site["user_id"], site["id"], typ,
         )
+        if str(erneuert).endswith(" 0"):
+            await conn.execute(
+                """
+                INSERT INTO user_legal_notifications
+                    (user_id, website_id, notification_type, created_at)
+                VALUES ($1, $2, $3, now())
+                """,
+                site["user_id"], site["id"], typ,
+            )
         logger.info(
             f"   Benachrichtigung: {site['url']} {alt:.0f} → {neu:.0f} "
             f"({kritisch} kritisch)"

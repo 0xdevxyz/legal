@@ -115,6 +115,29 @@ async def list_notifications(
     }
 
 
+@router.post("/read-all")
+async def mark_all_notifications_read(
+    current_user: dict = Depends(get_current_user),
+):
+    """Markiert ALLE eigenen Benachrichtigungen als gelesen (idempotent)."""
+    pool = _require_pool()
+    user_id = int(current_user["id"])
+    async with pool.acquire() as conn:
+        ergebnis = await conn.execute(
+            """
+            UPDATE user_legal_notifications
+            SET is_read = TRUE, read_at = COALESCE(read_at, NOW())
+            WHERE user_id = $1 AND is_read = FALSE
+            """,
+            user_id,
+        )
+    try:
+        anzahl = int(str(ergebnis).split()[-1])
+    except (ValueError, IndexError):
+        anzahl = 0
+    return {"success": True, "marked": anzahl}
+
+
 @router.post("/{notification_id}/read")
 async def mark_notification_read(
     notification_id: int,
