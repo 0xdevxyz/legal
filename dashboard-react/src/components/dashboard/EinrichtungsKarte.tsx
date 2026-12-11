@@ -42,7 +42,8 @@ const TITEL: Record<string, string> = {
   pruefung: 'Erste Prüfung abschließen',
   rechtstexte: 'Impressum und Datenschutzerklärung verlinken',
   banner: 'Cookie-Banner einbinden',
-  ueberwachung: 'Tägliche Überwachung',
+  // Daniel, 11.12.2026: der Prueftakt heisst ueberall woechentlich (test_pruef_takt.py).
+  ueberwachung: 'Wöchentliche Überwachung',
   nachweis: 'Prüfnachweis verlinken',
 };
 

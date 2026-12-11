@@ -57,7 +57,8 @@ ZEILEN = [
 
 async def _daten(site_id):
     if site_id == "beispiel-de":
-        return {"gemessen_am": "2026-09-11 08:00", "site_url": "https://www.beispiel.de/"}
+        return {"gemessen_am": "2026-09-11 08:00", "site_url": "https://www.beispiel.de/",
+                "gescannt_am": "2026-12-11 21:38", "ueberwacht_am": "2026-12-11 04:31"}
     return None
 
 
@@ -94,6 +95,9 @@ class TestAdressen:
         token = nachweis_token("beispiel-de", GEHEIM)
         assert mit["nachweis_vorhanden"] is True
         assert mit["gemessen_am"] == "2026-09-11 08:00"
+        # Das Messdatum bleibt, die Prueftermine stehen daneben.
+        assert mit["gescannt_am"] == "2026-12-11 21:38"
+        assert mit["ueberwacht_am"] == "2026-12-11 04:31"
         assert mit["urls"] == {
             "nachweis_seite": f"https://complyo.de/nachweis/beispiel-de/{token}",
             "erklaerung_seite": f"https://complyo.de/nachweis/beispiel-de/{token}/erklaerung",
@@ -106,6 +110,7 @@ class TestAdressen:
         )
         assert ohne["nachweis_vorhanden"] is False
         assert ohne["gemessen_am"] is None
+        assert ohne["gescannt_am"] is None and ohne["ueberwacht_am"] is None
         # Die Adressen gibt es trotzdem: sobald gemessen wurde, stimmen sie.
         assert ohne["urls"]["nachweis_seite"].endswith(nachweis_token("ohne-messung-de", GEHEIM))
 

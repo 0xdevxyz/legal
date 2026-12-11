@@ -170,7 +170,7 @@ def baue_nachweis(
             in den Nachweis, weil ein Protokoll, das nur die erledigte Arbeit
             zeigt, wieder ein Siegel waere.
         gescannt_am / ueberwacht_am: wann die Seite zuletzt gescannt und zuletzt
-            von der taeglichen Ueberwachung angesehen wurde (UTC). Getrennt von
+            von der Ueberwachung angesehen wurde (UTC). Getrennt von
             `gemessen_am`, siehe LETZTE_PRUEFUNG_HINWEIS.
 
     Returns:

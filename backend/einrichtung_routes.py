@@ -49,7 +49,11 @@ FRISCH_FRUEHESTENS_SEKUNDEN = 60
 ABRUF_SEKUNDEN = 8
 ABRUF_MAX_BYTES = 2_000_000
 EINWILLIGUNGEN_TAGE = 30
-UEBERWACHUNG_TAGE = 3
+# Zugesagt ist eine woechentliche Ueberwachung (Daniel, 11.12.2026). Der Schritt
+# gilt als erledigt, wenn sie in den letzten sieben Tagen lief, plus ein Tag
+# Spielraum fuer den Lauf selbst. Vorher 3: das mass einen Tagestakt, den
+# niemand mehr zusagt.
+UEBERWACHUNG_TAGE = 8
 BANNER_SKRIPT = "cookie-compliance.js"
 # Wie cronjobs/betriebswaechter.kennung_steht_dabei: Next-Seiten (complyo.de
 # selbst) tragen die Kennung maskiert in der RSC-Nutzlast, nicht als Attribut.
@@ -263,7 +267,7 @@ async def einrichtung_stand(website_id: Optional[str] = None, frisch: bool = Fal
         schritte.append(_schritt("banner", "offen", "Auf Ihrer Startseite steht noch kein Einbaucode des Banners."))
 
     if seite["status"] != "active":
-        schritte.append(_schritt("ueberwachung", "offen", "Die tägliche Überwachung ist für diese Website aus."))
+        schritte.append(_schritt("ueberwachung", "offen", "Die wöchentliche Überwachung ist für diese Website aus."))
     elif _ist_frisch(seite["last_check_date"], UEBERWACHUNG_TAGE):
         schritte.append(_schritt("ueberwachung", "erledigt",
                                  f"Zuletzt nachgesehen am {_datum(seite['last_check_date'])}."))
@@ -273,7 +277,7 @@ async def einrichtung_stand(website_id: Optional[str] = None, frisch: bool = Fal
                                  f"seitdem nicht mehr."))
     else:
         schritte.append(_schritt("ueberwachung", "wartet",
-                                 "Die erste Überwachung läuft in der Nacht nach dem Anlegen."))
+                                 "Die erste Überwachung läuft innerhalb einer Woche nach dem Anlegen."))
 
     # Pruefnachweis: nur, wenn es einen gibt. Ein Link auf 404 waere schlimmer
     # als kein Link (siehe nachweis_links_routes).

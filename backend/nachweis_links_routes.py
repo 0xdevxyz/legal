@@ -104,6 +104,10 @@ async def nachweis_links(user: dict = Depends(get_current_user),
             "site_id": site_id,
             "nachweis_vorhanden": bool(daten),
             "gemessen_am": daten["gemessen_am"] if daten else None,
+            # Wann die Seite zuletzt gescannt und zuletzt angesehen wurde (UTC),
+            # getrennt vom Messdatum, siehe nachweis_generator.LETZTE_PRUEFUNG_HINWEIS.
+            "gescannt_am": daten.get("gescannt_am") if daten else None,
+            "ueberwacht_am": daten.get("ueberwacht_am") if daten else None,
             "urls": adressen,
             "einbettung": einbettung_fuer(adressen["nachweis_seite"]),
         })

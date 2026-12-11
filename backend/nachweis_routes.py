@@ -109,7 +109,7 @@ async def _letzte_pruefung(conn, site_id: str) -> Dict[str, Optional[str]]:
 
     Aus `tracked_websites`, ueber die vorwaerts gerechnete site_id verglichen
     (wie `_site_url`, nie zurueckgerechnet). `last_scan_date` setzt der Scan
-    mit Punktzahl, `last_check_date` die taegliche Ueberwachung. Beide stehen als
+    mit Punktzahl, `last_check_date` die Ueberwachung. Beide stehen als
     UTC in einer Spalte ohne Zeitzone. Gibt es mehrere Konten mit derselben
     Domain, zaehlt der juengste Zeitpunkt: gescannt wurde die Seite, nicht das
     Konto. Fehlt ein Wert, bleibt er None und die Seite zeigt ihn nicht.

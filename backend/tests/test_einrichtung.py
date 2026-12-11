@@ -202,6 +202,31 @@ class TestStand:
         s = _nach_schluessel(client.get("/api/einrichtung/stand").json())
         assert s["ueberwachung"]["zustand"] == "offen"
 
+    def test_ueberwachung_der_letzten_woche_ist_erledigt(self, monkeypatch):
+        # Zugesagt ist woechentlich: ein Lauf vor sechs Tagen haelt die Zusage.
+        _abruf(monkeypatch)
+        woche = dict(SEITE, last_check_date=JETZT - timedelta(days=6))
+        client, _ = _client([woche], (None, {"anzahl": 0, "zuletzt": None}))
+        s = _nach_schluessel(client.get("/api/einrichtung/stand").json())
+        assert s["ueberwachung"]["zustand"] == "erledigt"
+
+    def test_ueberwachung_aus_nennt_den_wochentakt(self, monkeypatch):
+        _abruf(monkeypatch)
+        aus = dict(SEITE, status="inactive")
+        client, _ = _client([aus], (None, {"anzahl": 0, "zuletzt": None}))
+        s = _nach_schluessel(client.get("/api/einrichtung/stand").json())
+        assert s["ueberwachung"]["zustand"] == "offen"
+        assert "wöchentliche Überwachung" in s["ueberwachung"]["beleg"]
+
+    def test_erste_ueberwachung_verspricht_keine_nacht(self, monkeypatch):
+        _abruf(monkeypatch)
+        neu = dict(SEITE, last_check_date=None)
+        client, _ = _client([neu], (None, {"anzahl": 0, "zuletzt": None}))
+        s = _nach_schluessel(client.get("/api/einrichtung/stand").json())
+        assert s["ueberwachung"]["zustand"] == "wartet"
+        assert "innerhalb einer Woche" in s["ueberwachung"]["beleg"]
+        assert "Nacht" not in s["ueberwachung"]["beleg"]
+
     def test_zwischenspeicher_holt_nicht_bei_jedem_aufruf(self, monkeypatch):
         aufrufe = []
         _abruf(monkeypatch, aufrufe=aufrufe)

@@ -93,10 +93,9 @@ const SCHRITTE: Array<{
     titel: 'Monitoring einschalten',
     text: (
       <>
-        Beobachtete Websites werden täglich auf Änderungen geprüft; ein Vollscan
-        läuft nur, wenn sich etwas geändert hat, ein Turnus fällig ist oder sich
-        die Rechtslage ändert. Benachrichtigt werden Sie nur, wenn etwas
-        schlechter wird — Score-Sturz oder neue kritische Befunde.
+        Beobachtete Websites werden wöchentlich neu geprüft. Benachrichtigt
+        werden Sie nur, wenn etwas schlechter wird: Score-Sturz oder neue
+        kritische Befunde.
       </>
     ),
   },

@@ -22,6 +22,9 @@ interface NachweisWebsite {
   site_id: string;
   nachweis_vorhanden: boolean;
   gemessen_am: string | null;
+  // Optional: ein Backend aus der Zeit davor liefert die Felder nicht.
+  gescannt_am?: string | null;
+  ueberwacht_am?: string | null;
   urls: {
     nachweis_json: string;
     nachweis_seite: string;
@@ -121,10 +124,24 @@ function WebsiteZeile({ w }: { w: NachweisWebsite }) {
         <div>
           <p className="font-medium text-gray-900 dark:text-zinc-100">{domain}</p>
           {w.nachweis_vorhanden ? (
-            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-green-700 dark:text-green-400">
-              <ShieldCheck className="h-4 w-4" aria-hidden />
-              Nachweis vorhanden{w.gemessen_am ? `, Stand ${w.gemessen_am}` : ''}
-            </p>
+            <>
+              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-green-700 dark:text-green-400">
+                <ShieldCheck className="h-4 w-4" aria-hidden />
+                Nachweis vorhanden{w.gemessen_am ? `, Stand ${w.gemessen_am}` : ''}
+              </p>
+              {/* Der Stand ist die letzte Reparaturmessung. Ein Scan ohne neue
+                  Befunde schreibt keine Messung und laesst ihn stehen; ohne diese
+                  Zeile liest sich der Nachweis einer sauberen Seite veraltet. */}
+              {(w.gescannt_am || w.ueberwacht_am) && (
+                <p className="mt-1 text-xs text-gray-600 dark:text-zinc-400" data-testid="letzte-pruefung">
+                  {[
+                    w.gescannt_am ? `Zuletzt gescannt: ${w.gescannt_am} UTC` : null,
+                    w.ueberwacht_am ? `Von der Überwachung zuletzt angesehen: ${w.ueberwacht_am} UTC` : null,
+                  ].filter(Boolean).join(' · ')}
+                  . Der Stand ist die letzte Reparaturmessung, ein Scan ohne neue Befunde ändert ihn nicht.
+                </p>
+              )}
+            </>
           ) : (
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
               <Clock className="h-4 w-4" aria-hidden />

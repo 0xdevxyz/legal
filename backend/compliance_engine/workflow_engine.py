@@ -269,11 +269,10 @@ class WorkflowEngine:
                     id="monitoring_setup",
                     stage=WorkflowStage.MAINTENANCE,
                     title="Überwachung aktivieren 📡",
-                    description="24/7 Monitoring für dauerhafte Compliance einrichten",
+                    description="Wöchentliche Überwachung der Website einschalten",
                     instructions=[
-                        "Aktivieren Sie die kontinuierliche Überwachung",
-                        "Konfigurieren Sie Benachrichtigungseinstellungen",
-                        "Legen Sie Prüfintervalle fest"
+                        "Aktivieren Sie die wöchentliche Überwachung",
+                        "Konfigurieren Sie Benachrichtigungseinstellungen"
                     ],
                     validation_method="monitoring_setup",
                     estimated_time_minutes=3,
