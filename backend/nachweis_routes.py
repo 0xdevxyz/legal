@@ -103,6 +103,33 @@ async def _site_url(conn, site_id: str) -> Optional[str]:
     return None
 
 
+async def _letzte_pruefung(conn, site_id: str) -> Dict[str, Optional[str]]:
+    """
+    Wann die Seite zuletzt gescannt und zuletzt von der Ueberwachung gesehen wurde.
+
+    Aus `tracked_websites`, ueber die vorwaerts gerechnete site_id verglichen
+    (wie `_site_url`, nie zurueckgerechnet). `last_scan_date` setzt der Scan
+    mit Punktzahl, `last_check_date` die taegliche Ueberwachung. Beide stehen als
+    UTC in einer Spalte ohne Zeitzone. Gibt es mehrere Konten mit derselben
+    Domain, zaehlt der juengste Zeitpunkt: gescannt wurde die Seite, nicht das
+    Konto. Fehlt ein Wert, bleibt er None und die Seite zeigt ihn nicht.
+    """
+    zeile = await conn.fetchrow(
+        f"""SELECT MAX(last_scan_date) AS gescannt, MAX(last_check_date) AS gesehen
+            FROM tracked_websites
+            WHERE {_SITE_ID_AUS_URL} = $1""",
+        site_id,
+    )
+
+    def _fmt(wert) -> Optional[str]:
+        return wert.strftime("%Y-%m-%d %H:%M") if wert else None
+
+    return {
+        "gescannt_am": _fmt(zeile["gescannt"]) if zeile else None,
+        "ueberwacht_am": _fmt(zeile["gesehen"]) if zeile else None,
+    }
+
+
 async def _daten_fuer(site_id: str) -> Optional[Dict[str, Any]]:
     """Sammelt die gespeicherten Messungen und Reparaturen einer Site."""
     if not db_pool:
@@ -128,6 +155,7 @@ async def _daten_fuer(site_id: str) -> Optional[Dict[str, Any]]:
             site_id,
         )
         url = await _site_url(conn, site_id)
+        pruefung = await _letzte_pruefung(conn, site_id)
 
     alt_live = int((alt and alt["live"]) or 0)
     alt_offen = int((alt and alt["offen"]) or 0)
@@ -233,6 +261,8 @@ async def _daten_fuer(site_id: str) -> Optional[Dict[str, Any]]:
         "alt_live": alt_live,
         "alt_offen": alt_offen,
         "gemessen_am": gemessen_am.strftime("%Y-%m-%d %H:%M") if gemessen_am else None,
+        "gescannt_am": pruefung["gescannt_am"],
+        "ueberwacht_am": pruefung["ueberwacht_am"],
     }
 
 
@@ -267,6 +297,8 @@ async def oeffentlicher_nachweis(site_id: str, token: str) -> JSONResponse:
         alt_texte_offen=daten["alt_offen"],
         vorbereitet=daten["vorbereitet"],
         gemessen_am=daten["gemessen_am"],
+        gescannt_am=daten.get("gescannt_am"),
+        ueberwacht_am=daten.get("ueberwacht_am"),
     )
 
     # Betriebsdaten aus dem Widget: was auf echten Seitenaufrufen tatsaechlich

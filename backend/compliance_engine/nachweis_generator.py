@@ -130,6 +130,20 @@ def _regel_zeilen(vorher: Dict[str, int], nachher: Dict[str, int]) -> List[Dict[
     return zeilen
 
 
+# Warum zwei Daten. `gemessen_am` ist der Zeitpunkt der letzten gespeicherten
+# Reparaturmessung. Ein Scan, der nichts Neues findet, schreibt keine Messung
+# und laesst es deshalb stehen: eine saubere Seite behaelt ihr altes Datum,
+# obwohl sie weiter angesehen wird. Wer nur "Stand 15.09." liest, haelt den
+# Nachweis dann fuer veraltet. Das Datum umzudeuten waere falsch (es bleibt der
+# Zeitpunkt der Messung); also steht daneben, was gemessen wurde: wann die Seite
+# zuletzt gescannt und zuletzt von der Ueberwachung angesehen wurde, beides aus
+# tracked_websites. Messung benennen, keinen Zustand behaupten (Haftungslinie).
+LETZTE_PRUEFUNG_HINWEIS = (
+    "Das Datum oben nennt die letzte Reparaturmessung. Ein Scan, der keine neuen "
+    "Befunde ergibt, erzeugt keine neue Messung und ändert es deshalb nicht."
+)
+
+
 def baue_nachweis(
     site_id: str,
     site_url: str,
@@ -140,6 +154,8 @@ def baue_nachweis(
     alt_texte_offen: int = 0,
     vorbereitet: Optional[List[Dict[str, Any]]] = None,
     gemessen_am: Optional[str] = None,
+    gescannt_am: Optional[str] = None,
+    ueberwacht_am: Optional[str] = None,
     axe_version: str = "4.11.4",
     regelsatz: str = "WCAG 2.1 AA + best-practice",
 ) -> Dict[str, Any]:
@@ -153,6 +169,9 @@ def baue_nachweis(
         alt_texte_offen: vorgeschlagen, aber noch nicht freigegeben — gehoert
             in den Nachweis, weil ein Protokoll, das nur die erledigte Arbeit
             zeigt, wieder ein Siegel waere.
+        gescannt_am / ueberwacht_am: wann die Seite zuletzt gescannt und zuletzt
+            von der taeglichen Ueberwachung angesehen wurde (UTC). Getrennt von
+            `gemessen_am`, siehe LETZTE_PRUEFUNG_HINWEIS.
 
     Returns:
         Ein Protokoll, das ohne weitere Erklärung lesbar ist — auch von
@@ -167,6 +186,12 @@ def baue_nachweis(
         "site_id": site_id,
         "site_url": site_url,
         "gemessen_am": gemessen_am or datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "letzte_pruefung": {
+            "gescannt_am": gescannt_am,
+            "ueberwacht_am": ueberwacht_am,
+            "zeitzone": "UTC",
+            "hinweis": LETZTE_PRUEFUNG_HINWEIS,
+        },
         "pruefwerkzeug": f"axe-core {axe_version}",
         "regelsatz": regelsatz,
         "methode": (

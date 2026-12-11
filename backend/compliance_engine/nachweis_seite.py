@@ -219,6 +219,23 @@ def nachweis_als_html(n: Dict[str, Any], sprache: str = SPRACHE_DES_INHALTS) -> 
             f"sind diese Bilder für Screenreader nicht beschrieben.</p>"
         )
 
+    # Wann die Seite zuletzt gescannt und angesehen wurde, steht neben dem Datum
+    # der Reparaturmessung. Ohne diese Zeile liest sich "Stand 15.09." wie ein
+    # veralteter Nachweis, obwohl die Seite seitdem gescannt wurde. Fehlt ein
+    # Datum, fehlt auch seine Angabe: nichts erfinden.
+    lp = n.get("letzte_pruefung") or {}
+    angaben = []
+    if lp.get("gescannt_am"):
+        angaben.append(f"Zuletzt gescannt: {_e(lp['gescannt_am'])} UTC")
+    if lp.get("ueberwacht_am"):
+        angaben.append(f"Zuletzt von der Überwachung angesehen: {_e(lp['ueberwacht_am'])} UTC")
+    pruefung_html = ""
+    if angaben:
+        pruefung_html = (
+            f'<p class="kopf" id="letzte-pruefung">{" · ".join(angaben)}</p>'
+            f'<p>{_e(lp.get("hinweis") or "")}</p>'
+        )
+
     return f"""<!doctype html>
 <html lang="{_e(sprache)}">
 <head>
@@ -233,6 +250,7 @@ def nachweis_als_html(n: Dict[str, Any], sprache: str = SPRACHE_DES_INHALTS) -> 
 <main id="inhalt">
   <h1>Prüfnachweis Barrierefreiheit</h1>
   <p class="kopf">{_e(n['site_url'])} · Stand {_e(n['gemessen_am'])}</p>
+  {pruefung_html}
 
   <div class="kennzahl">
     <div><b>{s['vorher']}</b><span>Abweichungen vorher</span></div>
