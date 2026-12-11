@@ -544,6 +544,10 @@ CRON_ERWARTET = {
     # eines Rechtefehlers, 30 bzw. 2 Fehllaeufe, ohne dass es jemand sah.
     "wissen": 2 * 24,       # Wissens-Updater, taeglich 07:00
     "eurlex": 8 * 24,       # EUR-Lex-Crawler, montags 04:00
+    # Seit 12.12.2026: die zugesagte woechentliche Pruefung haengt an diesem
+    # Lauf. Faellt er aus, bleiben die Websites ungeprueft, ohne dass es
+    # jemand merkt.
+    "websitemonitor": 2 * 24,  # Website-Monitor, taeglich 04:30
 }
 # pruefstand-lauf.sh meldet mit Exitcode 1 eine neue Verdachtsart oder einen
 # Score-Absturz: das IST der Befund, den Daniel sehen soll, mit eigenem Text.

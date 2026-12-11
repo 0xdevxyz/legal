@@ -4,7 +4,7 @@
  *
  * Bindet den Complyo Cookie-Blocker (synchron im <head>),
  * das Cookie-Banner und optional das Accessibility-Widget
- * DSGVO-konform in Joomla ein.
+ * in Joomla ein (Dienste laden erst nach Einwilligung).
  *
  * @package     Complyo
  * @subpackage  plg_system_complyo

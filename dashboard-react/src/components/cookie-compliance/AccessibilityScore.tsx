@@ -250,8 +250,9 @@ export default function AccessibilityScore({ config }: AccessibilityScoreProps) 
             European Accessibility Act
           </h4>
           <p className="text-xs text-gray-700 dark:text-gray-300 mt-1">
-            Das Cookie-Banner erfüllt die Anforderungen des European Accessibility Act (EAA),
-            der ab Juni 2025 für die meisten Websites verpflichtend ist.
+            Das Cookie-Banner ist auf Tastaturbedienung, Kontrast und Screenreader ausgelegt.
+            Ob das Barrierefreiheitsstärkungsgesetz (seit 28.06.2025) für Ihre Website gilt,
+            hängt von Ihrem Angebot ab.
           </p>
         </div>
       </CardContent>

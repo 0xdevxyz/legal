@@ -499,15 +499,15 @@ class ComplianceReportGenerator:
         
         if score >= 90:
             return f"""
-            Ihre Website zeigt eine hervorragende Compliance-Bewertung von {score}%. 
-            Die meisten rechtlichen Anforderungen werden erfüllt. Nur geringfügige 
-            Optimierungen sind erforderlich, um eine vollständige Compliance zu erreichen.
+            Die automatische Messung ergibt für Ihre Website {score}%. 
+            In den geprüften Punkten wurden nur wenige Befunde gefunden. 
+            Die Messung deckt einen Teil der Anforderungen ab und ersetzt keine Rechtsberatung.
             """
         elif score >= 75:
             return f"""
-            Ihre Website hat eine gute Compliance-Bewertung von {score}%. 
-            Die grundlegenden rechtlichen Anforderungen werden größtenteils erfüllt. 
-            Einige Verbesserungen in spezifischen Bereichen werden empfohlen.
+            Die automatische Messung ergibt für Ihre Website {score}%. 
+            In den geprüften Punkten gibt es einzelne Befunde, die Sie bearbeiten sollten. 
+            Die Messung deckt einen Teil der Anforderungen ab und ersetzt keine Rechtsberatung.
             """
         elif score >= 60:
             return f"""
@@ -545,8 +545,8 @@ class ComplianceReportGenerator:
         if not recommendations:
             generic_recommendations = {
                 'high': [
-                    "Datenschutzerklärung aktualisieren und rechtssicher gestalten",
-                    "Cookie-Banner implementieren und DSGVO-konform konfigurieren",
+                    "Datenschutzerklärung aktualisieren und vervollständigen",
+                    "Cookie-Banner einrichten: Dienste erst nach Einwilligung laden",
                     "Impressum vollständig und aktuell halten"
                 ],
                 'medium': [

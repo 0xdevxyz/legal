@@ -289,7 +289,7 @@ export const DomainHeroSection: React.FC<DomainHeroSectionProps> = ({
 
     if (offen === 0) {
       return {
-        titel: 'Ihre Compliance-Lücken sind geschlossen',
+        titel: 'Aktuell keine offenen Befunde',
         stand: `${domain} — nichts offen`,
       };
     }
@@ -329,7 +329,7 @@ export const DomainHeroSection: React.FC<DomainHeroSectionProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-4"
               style={{ background: 'var(--lime-dim)', color: 'var(--lime)' }}
             >
-              <Bot className="w-3.5 h-3.5" /> KI-geprüft
+              <Bot className="w-3.5 h-3.5" /> Automatisch gemessen
             </div>
             {/* Der Opener nennt die Aufgabe, die zweite Zeile den Stand.
                 "auf 100% optimieren" stand hier fest verdrahtet: ein Versprechen,

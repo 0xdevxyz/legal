@@ -66,6 +66,11 @@ class ComplyoServiceContext:
     # True, sobald über das Consent-Tool Dienste mit Drittlandbezug (Art. 49)
     # angeboten werden — dann gilt das Drittland-Gating (gesonderte Einwilligung).
     third_country_services_enabled: bool = False
+    # True nur, wenn der Betrieb nach seinem Profil unter das BFSG faellt.
+    # Bis 12.12.2026 stand die gesetzliche Pflicht (Art. 6 Abs. 1 lit. c) in
+    # JEDER Datenschutzerklaerung mit Assistent, auch bei Betrieben, fuer die
+    # das Gesetz nicht gilt. Ohne Angabe gilt nur das berechtigte Interesse.
+    bfsg_pflichtig: bool = False
 
     def any_active(self) -> bool:
         return self.cookie_banner_active or self.a11y_widget_active
@@ -81,6 +86,7 @@ class ComplyoServiceContext:
             third_country_services_enabled=bool(
                 data.get("third_country_services_enabled", False)
             ),
+            bfsg_pflichtig=bool(data.get("bfsg_pflichtig", False)),
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -90,6 +96,7 @@ class ComplyoServiceContext:
         return {
             "cookie_banner_active": self.cookie_banner_active,
             "cookie_lifetime_days": self.cookie_lifetime_days,
+            "bfsg_pflichtig": self.bfsg_pflichtig,
             "a11y_widget_active": self.a11y_widget_active,
             "third_country_services_enabled": self.third_country_services_enabled,
         }
@@ -152,7 +159,18 @@ def _cookie_banner_block(ctx: ComplyoServiceContext) -> str:
     )
 
 
-def _a11y_block() -> str:
+def _a11y_block(bfsg_pflichtig: bool = False) -> str:
+    if bfsg_pflichtig:
+        grundlage = (
+            "<p><strong>Rechtsgrundlage</strong> ist Art. 6 Abs. 1 lit. c DSGVO "
+            "i.V.m. dem Barrierefreiheitsstärkungsgesetz (BFSG) sowie unser berechtigtes "
+            "Interesse an einer barrierefreien Website gemäß Art. 6 Abs. 1 lit. f DSGVO.</p>"
+        )
+    else:
+        grundlage = (
+            "<p><strong>Rechtsgrundlage</strong> ist unser berechtigtes Interesse an "
+            "einer gut zugänglichen Website gemäß Art. 6 Abs. 1 lit. f DSGVO.</p>"
+        )
     return (
         "<h3>Barrierefreiheits-Assistent</h3>\n"
         "<p>Zur Verbesserung der Zugänglichkeit bindet diese Website den "
@@ -162,9 +180,7 @@ def _a11y_block() -> str:
         "Ihre IP-Adresse übertragen. Von Ihnen vorgenommene Anzeige-Einstellungen "
         "(z.&nbsp;B. Kontrast, Schriftgröße) werden ausschließlich lokal in Ihrem "
         "Browser gespeichert und nicht an Complyo übermittelt.</p>\n"
-        "<p><strong>Rechtsgrundlage</strong> ist Art. 6 Abs. 1 lit. c DSGVO "
-        "i.V.m. dem Barrierefreiheitsstärkungsgesetz (BFSG) sowie unser berechtigtes "
-        "Interesse an einer barrierefreien Website gemäß Art. 6 Abs. 1 lit. f DSGVO.</p>"
+        f"{grundlage}"
     )
 
 
@@ -182,6 +198,6 @@ def build_complyo_privacy_clause(context: Optional[Dict[str, Any]]) -> str:
     if ctx.cookie_banner_active:
         blocks.append(_cookie_banner_block(ctx))
     if ctx.a11y_widget_active:
-        blocks.append(_a11y_block())
+        blocks.append(_a11y_block(ctx.bfsg_pflichtig))
 
     return "\n" + "\n".join(blocks) + "\n"

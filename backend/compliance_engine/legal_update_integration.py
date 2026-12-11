@@ -413,6 +413,19 @@ class LegalUpdateIntegration:
                     f"process_new_legal_update #{update_id}: Duplikat — keine Rescan-Markierung"
                 )
                 websites_flagged = 0
+            elif not self._betrifft_katalogregel(legal_update):
+                # Seit 12.12.2026: Ein Update, das keiner Regel des
+                # Pflichtenkatalogs zugeordnet ist, aendert nichts an dem, was
+                # der Scanner prueft. Gemessen 28.11. bis 11.12.2026: 44 von 85
+                # Vollscans liefen wegen "neuer Rechtslage", darunter Meldungen
+                # ohne jeden Bezug zu einer Pruefung. Die Auswahl gilt fuer das
+                # Update, nicht fuer die Site: trifft eine Regel, werden
+                # weiterhin ALLE aktiven Sites markiert (siehe oben).
+                logger.info(
+                    f"process_new_legal_update #{update_id}: keiner Katalogregel "
+                    "zugeordnet, keine Rescan-Markierung"
+                )
+                websites_flagged = 0
             else:
                 websites_flagged = await self._flag_websites_for_rescan(
                     legal_update_id=update_id,
@@ -461,6 +474,15 @@ class LegalUpdateIntegration:
                 matched.append(category)
 
         return matched or ["datenschutz"]
+
+    @staticmethod
+    def _betrifft_katalogregel(legal_update: Dict[str, Any]) -> bool:
+        from pflichten_events import map_update_to_rules
+        return bool(map_update_to_rules(
+            legal_update.get("title") or "",
+            legal_update.get("description") or "",
+            legal_update.get("update_type") or "",
+        ))
 
     async def _flag_websites_for_rescan(
         self,

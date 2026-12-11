@@ -640,7 +640,7 @@ export const ComplianceIssueCard: React.FC<ComplianceIssueCardProps> = ({
                 <li>Achten Sie darauf, alle Pflichtangaben (Name, Adresse, E-Mail) korrekt einzutragen</li>
               </ol>
               <p className="text-xs text-purple-600 mt-2">
-                💡 Das generierte Impressum erfüllt alle DDG-Anforderungen!
+                💡 Die Vorlage folgt den Pflichtangaben nach § 5 DDG. Bitte prüfen Sie Ihre Angaben, bevor Sie sie veröffentlichen.
               </p>
             </div>
           )}

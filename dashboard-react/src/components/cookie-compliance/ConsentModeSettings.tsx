@@ -54,8 +54,9 @@ export default function ConsentModeSettings({ siteId, config, onSave }: ConsentM
             <div>
               <h4 className="font-semibold text-blue-300">Google Consent Mode v2</h4>
               <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
-                Seit März 2024 ist der Google Consent Mode v2 Pflicht für alle Websites, 
-                die Google Services wie Analytics, Ads oder Tag Manager verwenden.
+                Google verlangt seit März 2024 den Consent Mode v2, wenn Sie in der EU
+                Werbefunktionen wie Remarketing oder Conversion-Messung in Google Ads nutzen.
+                Das ist eine Vorgabe von Google, keine gesetzliche Pflicht.
               </p>
               <a 
                 href="https://support.google.com/analytics/answer/9976101" 

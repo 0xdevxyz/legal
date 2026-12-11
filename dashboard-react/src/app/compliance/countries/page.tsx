@@ -95,7 +95,7 @@ export default function ComplianceCountriesPage() {
     <div className="px-4 sm:px-6 py-6">
       <h1 className="text-2xl font-bold mb-2 dark:text-white text-gray-900">EU Compliance Vergleich</h1>
       <p className="dark:text-gray-400 text-gray-600 mb-8 text-sm">
-        Cookie- und DSGVO-Anforderungen nach Land — Stand 2024/2025.
+        Cookie- und DSGVO-Anforderungen nach Land als Überblick, Stand 2024/2025. Die Angaben werden nicht laufend gepflegt.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

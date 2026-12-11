@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Complyo Compliance
  * Plugin URI: https://complyo.de
- * Description: DSGVO-konformes Cookie-Banner und Accessibility-Widget. Konfiguration über app.complyo.de.
+ * Description: Cookie-Banner mit Einwilligungsverwaltung und Barrierefreiheits-Assistent. Konfiguration über app.complyo.de.
  * Version: 2.7.4
  * Author: Complyo
  * Author URI: https://complyo.de
@@ -496,7 +496,7 @@ class Complyo_Compliance {
                                            name="<?php echo esc_attr(COMPLYO_OPTION_COOKIE); ?>"
                                            value="1"
                                            <?php checked($enable_cookie, '1'); ?> />
-                                    <?php esc_html_e('DSGVO-konformes Cookie-Consent-Banner aktivieren', 'complyo-compliance'); ?>
+                                    <?php esc_html_e('Cookie-Consent-Banner aktivieren', 'complyo-compliance'); ?>
                                 </label>
                             </td>
                         </tr>
@@ -533,7 +533,7 @@ class Complyo_Compliance {
                                            name="<?php echo esc_attr(COMPLYO_OPTION_A11Y); ?>"
                                            value="1"
                                            <?php checked($enable_a11y, '1'); ?> />
-                                    <?php esc_html_e('WCAG 2.2 Level AA Barrierefreiheits-Widget aktivieren', 'complyo-compliance'); ?>
+                                    <?php esc_html_e('Barrierefreiheits-Assistent aktivieren (ausgerichtet an WCAG 2.2 AA)', 'complyo-compliance'); ?>
                                 </label>
                                 <p style="margin-top:12px;">
                                     <label for="complyo_a11y_statement_url"><strong><?php esc_html_e('Barrierefreiheitserklärung (URL)', 'complyo-compliance'); ?></strong></label><br>

@@ -35,7 +35,7 @@ def marken(tmp_path, monkeypatch):
 def test_erwartete_crons():
     """Wissens-Updater und EUR-Lex standen vom 11.11. bis 11.12.2026 still
     (Rechtefehler nach dem Serverumzug). Seitdem laufen sie mit Marke."""
-    assert {"farben", "pruefstand", "wissen", "eurlex"} <= set(bw.CRON_ERWARTET)
+    assert {"farben", "pruefstand", "wissen", "eurlex", "websitemonitor"} <= set(bw.CRON_ERWARTET)
     assert bw.CRON_ERWARTET["wissen"] <= 48
 
 

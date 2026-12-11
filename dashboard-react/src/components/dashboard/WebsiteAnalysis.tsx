@@ -713,9 +713,9 @@ export const WebsiteAnalysis: React.FC = () => {
                             {/* ✅ v4.0: evidenz-basierter Status-Badge */}
                             {(() => {
                               const cfg: Record<string, { label: string; cls: string }> = {
-                                compliant:     { label: '✓ Bestanden',    cls: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' },
+                                compliant:     { label: '✓ Keine Befunde', cls: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' },
                                 partial:       { label: 'Teilweise',      cls: 'bg-amber-500/15 text-amber-400 border border-amber-500/30' },
-                                non_compliant: { label: '✗ Nicht erfüllt', cls: 'bg-red-500/15 text-red-400 border border-red-500/30' },
+                                non_compliant: { label: '✗ Befunde offen', cls: 'bg-red-500/15 text-red-400 border border-red-500/30' },
                                 unverified:    { label: '? Ungeprüft',    cls: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/40' },
                               };
                               const s = cfg[(pillar as any).status] || cfg.compliant;

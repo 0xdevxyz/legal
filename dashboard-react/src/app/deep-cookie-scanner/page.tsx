@@ -333,11 +333,11 @@ export default function DeepCookieScannerPage() {
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-2xl">⚠️</span>
                       <h2 className="text-xl font-bold text-red-200">
-                        {currentScan.privacy_findings.length} abmahnfähige(r) DSGVO-Verstoß(e)
+                        {currentScan.privacy_findings.length} gemessene Übertragung(en) in ein Drittland ohne Einwilligung
                       </h2>
                     </div>
                     <p className="text-sm text-red-300 mb-4">
-                      Drittlandtransfer ohne Einwilligung — kein Cookie-Banner hilft hier.
+                      Gemessen beim Laden der Seite, bevor eine Einwilligung vorlag. Ein Cookie-Banner allein ändert daran nichts. Technische Messung, keine Rechtsberatung.
                     </p>
                     <div className="space-y-3">
                       {currentScan.privacy_findings.map((f) => (

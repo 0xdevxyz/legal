@@ -258,3 +258,11 @@ class TestWaechterSiehtStilleUpdates:
     async def test_modellprobe_laeuft_nur_einmal_am_tag(self):
         from cronjobs import betriebswaechter as bw
         assert await bw.pruefe_ki_modelle(stunde=(bw.KI_PROBE_STUNDE_UTC + 1) % 24) == []
+
+
+# --- Stufe 1, 12.12.2026: Neuscan-Markierung nur bei Katalogregel -----------
+
+def test_update_ohne_katalogregel_markiert_keine_website():
+    from compliance_engine.legal_update_integration import LegalUpdateIntegration as L
+    assert not L._betrifft_katalogregel({"title": "Strafprozess um Nord Stream beginnt", "description": "", "update_type": ""})
+    assert L._betrifft_katalogregel({"title": "KI-Verordnung: Kennzeichnungspflicht nach Art. 50", "description": "AI Act", "update_type": ""})

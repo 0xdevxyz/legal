@@ -41,10 +41,6 @@ Zuständige Aufsichtsbehörde: {{regulatory_authority}}
 
 ## Streitschlichtung
 
-Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:
-https://ec.europa.eu/consumers/odr
-
-Unsere E-Mail-Adresse finden Sie oben im Impressum.
 Wir sind nicht verpflichtet oder bereit, an Streitbeilegungsverfahren vor einer
 Verbraucherschlichtungsstelle teilzunehmen.
 

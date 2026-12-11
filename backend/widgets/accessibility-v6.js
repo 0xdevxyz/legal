@@ -11,7 +11,7 @@
  * ✅ Hover-Effekte
  * ✅ 30+ Features
  * 
- * © 2025 Complyo.tech
+ * © Complyo
  */
 
 (function() {

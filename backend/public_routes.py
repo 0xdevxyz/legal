@@ -1066,7 +1066,7 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;''',
         # Kundenbewertungen ohne Verifikation
         if 'bewertung' in title_lower or 'verifikation' in title_lower or 'disclosure' in title_lower or '35b' in title_lower:
             return IssueSolution(
-                code_snippet='''<!-- Bewertungs-Disclosure nach §35b UWG -->
+                code_snippet='''<!-- Bewertungs-Disclosure nach § 5b Abs. 3 UWG -->
 <div class="reviews-section">
   <div class="reviews-disclosure" style="background:#f8f9fa; border:1px solid #dee2e6; padding:12px 16px; border-radius:6px; margin-bottom:16px; font-size:0.875rem; color:#495057;">
     <strong>Bewertungshinweis:</strong> Alle Bewertungen stammen von verifizierten Käufern, 
@@ -1082,7 +1082,7 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;''',
                     '3. Beschreiben Sie konkret: Wie werden Bewertungen verifiziert? (z.B. Bestellnummer-Abgleich)',
                     '4. Wenn Sie Trustpilot/Google verwenden: Linken Sie auf deren Verifizierungsseite',
                     '5. Entfernen Sie alle künstlichen Countdowns oder Lagerbestands-Anzeigen die nicht real sind',
-                    '6. Rechtslage: §35b UWG seit Mai 2022 — Bußgeld bis 50.000€'
+                    '6. Rechtslage: § 5b Abs. 3 UWG, seit 28.05.2022 in Kraft'
                 ]
             )
         
@@ -1118,7 +1118,7 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;''',
   <a href="/bewertungsrichtlinie">Mehr Infos</a>
 </p>''',
             steps=[
-                '1. Prüfen Sie alle Bewertungen: Sind diese von verifizierten Käufern? (§35b UWG)',
+                '1. Prüfen Sie alle Bewertungen: Sind diese von verifizierten Käufern? (§ 5b Abs. 3 UWG)',
                 '2. Erstellen Sie eine Bewertungsrichtlinie-Seite und verlinken Sie diese bei Bewertungen',
                 '3. Entfernen Sie gefälschte Dringlichkeitselemente (statische Countdowns, erfundene Lagerbestände)',
                 '4. Bezahlte Inhalte/Kooperationen mit "Anzeige" oder "Gesponsert" kennzeichnen',
@@ -1747,9 +1747,9 @@ def _generate_solution(category: str) -> IssueSolution:
             ]
         ),
         'uwg': IssueSolution(
-            code_snippet='<!-- Bewertungs-Disclosure nach §35b UWG -->\n<p class="reviews-note">\n  * Alle Bewertungen stammen von verifizierten Käufern.\n  <a href="/bewertungsrichtlinie">Mehr erfahren</a>\n</p>',
+            code_snippet='<!-- Bewertungs-Disclosure nach § 5b Abs. 3 UWG -->\n<p class="reviews-note">\n  * Alle Bewertungen stammen von verifizierten Käufern.\n  <a href="/bewertungsrichtlinie">Mehr erfahren</a>\n</p>',
             steps=[
-                '1. Bewertungshinweis direkt bei Bewertungen einfügen (§35b UWG)',
+                '1. Bewertungshinweis direkt bei Bewertungen einfügen (§ 5b Abs. 3 UWG)',
                 '2. Seite /bewertungsrichtlinie mit Prüfverfahren erstellen',
                 '3. Statische Countdowns und erfundene Lagerbestands-Anzeigen entfernen',
                 '4. Günstigsten Preis der letzten 30 Tage bei Rabatten anzeigen (§11 PAngV)'

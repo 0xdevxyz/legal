@@ -27,6 +27,8 @@ Profil-Schema (company_profiles.answers, JSONB):
   newsletter:         bool  (E-Mail-Marketing)
   employees_data:     bool  (Beschäftigte, deren Daten verarbeitet werden) — default True
 """
+import re
+from datetime import date
 from typing import Any, Callable, Dict, List, Optional
 
 APPLIES = "applies"          # trifft nach Profil-Indizien wahrscheinlich zu
@@ -112,14 +114,16 @@ PFLICHTEN: List[Rule] = [
         "law": "EU AI Act",
         "title": "KI-Transparenz gegenüber Nutzern (Chatbots, KI-Inhalte)",
         "legal_basis": "Art. 50 KI-VO (VO (EU) 2024/1689)",
-        # Die Nachfrist bis 2026-12-02 fuer die maschinenlesbare Kennzeichnung
-        # (Abs. 2) stammt aus dem Digital Omnibus: politische Einigung vom
-        # 07.05.2026, kein geltendes Recht (Haufe, 20.07.2026: "im Gespraech,
-        # Quellenlage uneinheitlich"). Sie darf deshalb nicht als feste Frist
-        # stehen. Wer sie so zeigt, behauptet einen Zustand statt ihn zu messen.
-        "deadline": "seit 2026-08-02 (bußgeldbewehrt); Nachfrist bis 2026-12-02 für die maschinenlesbare Kennzeichnung nach Abs. 2 ist im Digital Omnibus politisch vereinbart, aber nicht in Kraft",
+        # Stand 12.12.2026, gegen EUR-Lex geprueft: Die Digital-Omnibus-Verordnung
+        # zur KI, VO (EU) 2026/1744 vom 08.07.2026 (ABl. L, 2026/1744, 24.07.2026),
+        # hat Art. 111 Abs. 4 eingefuegt. Danach hatten Anbieter von Systemen, die
+        # vor dem 02.08.2026 in Verkehr gebracht wurden, fuer die maschinenlesbare
+        # Kennzeichnung nach Art. 50 Abs. 2 Zeit bis 02.12.2026. Die Frist ist
+        # abgelaufen. Bis 12.12.2026 stand hier noch "politisch vereinbart, aber
+        # nicht in Kraft" (Stand Juli 2026).
+        "deadline": "seit 2026-08-02 (bußgeldbewehrt); die Nachfrist für die maschinenlesbare Kennzeichnung nach Abs. 2 (Art. 111 Abs. 4 KI-VO, nur für vor dem 2026-08-02 in Verkehr gebrachte Systeme) ist am 2026-12-02 abgelaufen",
         "risk_range": [1000, 15000000],
-        "todo": "KI-Interaktion kennzeichnen (Chatbot-Hinweis); KI-generierte Inhalte/Deepfakes kennzeichnen; maschinenlesbare Kennzeichnung nicht auf die Omnibus-Nachfrist verlassen.",
+        "todo": "KI-Interaktion kennzeichnen (Chatbot-Hinweis); KI-generierte Inhalte/Deepfakes kennzeichnen; maschinenlesbare Kennzeichnung umsetzen, die Nachfrist ist seit 2026-12-02 abgelaufen.",
         "scan_pillar": None,
         "confidence": 0.9,
         "evaluate": lambda p: (
@@ -157,7 +161,7 @@ PFLICHTEN: List[Rule] = [
         # Stand 16.09.2026, gegen DATEV und mehrere Kanzleiquellen geprueft.
         "deadline": "Empfang seit 2025-01-01; Versand ab 2027-01-01 bei über 800.000 € Vorjahresumsatz, ab 2028-01-01 für alle (Kleinunternehmer nach § 19 UStG befreit)",
         "risk_range": [0, 5000],
-        "todo": "Empfang strukturierter E-Rechnungen (XRechnung, ZUGFeRD ab 2.0.1) sicherstellen; Versand ab 2027 bzw. 2028 einplanen, Papier und einfaches PDF gelten dann nicht mehr.",
+        "todo": "Empfang strukturierter E-Rechnungen (XRechnung, ZUGFeRD ab 2.0.1) sicherstellen; Versand vor dem für Sie geltenden Stichtag einrichten, Papier und einfaches PDF gelten danach nicht mehr.",
         "scan_pillar": None,
         "confidence": 0.9,
         "evaluate": lambda p: (
@@ -307,6 +311,34 @@ PFLICHTEN: List[Rule] = [
 ]
 
 
+_FRIST_AB = re.compile(r"\b([Aa])b (\d{4}-\d{2}-\d{2})\b")
+
+
+def fristen_aktuell(text: str, heute: Optional[date] = None) -> str:
+    """Macht aus "ab 2027-01-01" am Stichtag "seit 2027-01-01".
+
+    Der Katalog nennt Stichtage in der Zukunftsform. Ohne diese Stelle zeigt
+    der Pflichtenradar eine laengst geltende Pflicht weiter als kuenftige,
+    bis jemand den Text von Hand aendert (NIS2 stand so neun Monate falsch).
+    Fristen mit "bis" lassen sich nicht umformen, die haelt
+    tests/test_fristen_zeitform.py fest.
+    """
+    if not text:
+        return text
+    heute = heute or date.today()
+
+    def _um(m):
+        try:
+            tag = date.fromisoformat(m.group(2))
+        except ValueError:
+            return m.group(0)
+        if tag > heute:
+            return m.group(0)
+        return ("Seit " if m.group(1) == "A" else "seit ") + m.group(2)
+
+    return _FRIST_AB.sub(_um, text)
+
+
 def evaluate_pflichten(profile: Dict[str, Any]) -> Dict[str, Any]:
     """Wendet den Katalog auf ein Profil an. Rein deterministisch, keine KI."""
     results: List[Dict[str, Any]] = []
@@ -321,14 +353,14 @@ def evaluate_pflichten(profile: Dict[str, Any]) -> Dict[str, Any]:
             "law": rule["law"],
             "title": rule["title"],
             "legal_basis": rule["legal_basis"],
-            "deadline": rule["deadline"],
+            "deadline": fristen_aktuell(rule["deadline"]),
             "risk_range": rule["risk_range"],
-            "todo": rule["todo"],
+            "todo": fristen_aktuell(rule["todo"]),
             "scan_pillar": rule["scan_pillar"],
             "confidence": rule["confidence"],
             "status": status,
             "evidence": evidence,
-            "why": why,
+            "why": fristen_aktuell(why),
         })
     order = {APPLIES: 0, CHECK: 1, NOT_INDICATED: 2}
     results.sort(key=lambda r: (order[r["status"]], -r["risk_range"][1]))

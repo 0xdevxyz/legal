@@ -31,7 +31,7 @@
  * window.complyo.revokeConsent()    - Widerruft Consent
  * window.complyo.hasConsent(cat)    - Prueft Consent fuer Kategorie
  * 
- * © 2025 Complyo - All rights reserved
+ * © Complyo - All rights reserved
  * ============================================================================
  */
 

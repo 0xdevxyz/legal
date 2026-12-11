@@ -93,7 +93,9 @@ def test_fristen_sind_konkret_und_nicht_veraltet():
     ai = by_id["ai_act_transparenz"]["deadline"]
     assert "2026-08-02" in ai
     assert "2026-12-02" in ai
-    assert "nicht in Kraft" in ai, "Omnibus-Nachfrist darf nicht als feste Frist stehen"
+    # Seit 12.12.2026: VO (EU) 2026/1744 ist in Kraft, die Nachfrist aus
+    # Art. 111 Abs. 4 am 02.12.2026 abgelaufen.
+    assert "abgelaufen" in ai and "nicht in Kraft" not in ai
 
     cra = by_id["cra"]["deadline"]
     assert "seit 2026-09-11" in cra and "24 h" in cra and "72 h" in cra and "2027-12-11" in cra

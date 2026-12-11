@@ -40,7 +40,7 @@ const FIX_TYPE_INFO: Record<FixType, {
   text: {
     icon: FileText,
     title: 'Text-Vorlage',
-    description: 'Rechtsichere Texte zum Kopieren und Anpassen',
+    description: 'Textvorlagen zum Kopieren und Anpassen',
     examples: [
       'Datenschutzerklärung',
       'Impressum',
