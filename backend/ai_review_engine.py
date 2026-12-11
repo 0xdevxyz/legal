@@ -46,6 +46,39 @@ solution_cache = None
 _CACHE_CATEGORY_PREFIX = "review:"
 
 
+def _cache_kategorie(url: str, category: str):
+    """Schluessel-Namensraum des Loesungsspeichers: je Website getrennt.
+
+    Die Loesungstexte sind ausdruecklich fuer EINE Website geschrieben
+    ("speziell fuer {url}", mit CMS und erkannten Diensten). Bis 11.12.2026
+    war der Speicher nur nach Befundtext geschluesselt: der Loesungstext zu
+    einem Befund auf loqal.io nannte reinhardt.coffee. Zwischen zwei Konten
+    haette dort die Domain eines fremden Kunden gestanden.
+
+    Der Host geht als kurzer Hash in die Kategorie ein. Damit trennt er
+    sowohl den exakten Treffer (Fingerprint enthaelt die Kategorie) als auch
+    die Aehnlichkeitssuche (WHERE category = ...). Eine Website gehoert immer
+    genau einem Konto (tracked_websites.url ist eindeutig), die Trennung je
+    Website ist also zugleich die Trennung je Konto.
+
+    Ohne erkennbaren Host gibt es None: dann wird der Speicher weder gelesen
+    noch beschrieben.
+    """
+    from urllib.parse import urlparse
+    import hashlib
+
+    roh = (url or "").strip().lower()
+    if not roh:
+        return None
+    host = urlparse(roh if "://" in roh else f"https://{roh}").hostname or ""
+    if host.startswith("www."):
+        host = host[4:]
+    if not host or "." not in host:
+        return None
+    kennung = hashlib.sha256(host.encode("utf-8")).hexdigest()[:12]
+    return f"{_CACHE_CATEGORY_PREFIX}s-{kennung}:{(category or 'unbekannt')[:60]}"
+
+
 def _get_solution_cache():
     """Liefert die Cache-Instanz: explizit gesetzte, sonst die aus public_routes."""
     if solution_cache is not None:
@@ -276,7 +309,9 @@ async def generate_individual_solution(
     # Fingerprint aus Kategorie (namespaced) + Titel + Beschreibung; Treffer
     # sparen den API-Call komplett. Fail-open: Cache-Fehler → normaler LLM-Weg.
     cache = _get_solution_cache()
-    cache_category = f"{_CACHE_CATEGORY_PREFIX}{category or 'unbekannt'}"
+    cache_category = _cache_kategorie(url, category)
+    if cache_category is None:
+        cache = None  # ohne Website kein gemeinsamer Speicher
     if cache is not None:
         try:
             cached = await cache.get_cached_solution(
