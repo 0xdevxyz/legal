@@ -110,6 +110,15 @@ export default function PricingSection({ kampagne }: { kampagne?: string } = {})
             Du siehst zuerst, was auf deiner Website nicht stimmt – vollständig und ohne Zahlungsdaten.
             Erst wenn du die Befunde abstellen willst, wird ein Tarif fällig.
           </p>
+          {/* Tarifauswahl (11.12.2026): die Ergebnisseite misst und fragt,
+              welcher Tarif passt. Wer hier unsicher ist, geht diesen Weg. */}
+          <p className="text-gray-700 leading-relaxed mt-4">
+            Unsicher, welcher Tarif passt?{' '}
+            <a href="/bfsg-check/#scanner" className="font-semibold text-akzent-800 underline underline-offset-2 hover:text-akzent-900">
+              Website prüfen und vier Fragen beantworten
+            </a>
+            , dann empfiehlt Complyo einen Tarif mit Begründung.
+          </p>
         </div>
 
         {/* Der eine Ort fuer die Akzentfarbe als Flaeche: ein Rahmen um die

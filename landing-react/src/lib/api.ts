@@ -172,6 +172,13 @@ export const complianceApi = {
     return response.data;
   },
 
+  // Tarifauswahl der Ergebnisseite: Antworten und Messwerte hin, begruendete
+  // Empfehlung zurueck. Die Regeln stehen im Backend (tarifwahl.py).
+  tarifwahl: async (antworten: unknown, messung: unknown): Promise<any> => {
+    const response = await api.post('/api/tarifwahl', { antworten, messung }, { timeout: 8000 });
+    return response.data;
+  },
+
   getDashboardData: async (): Promise<any> => {
     const response = await api.get('/api/dashboard/overview');
     return response.data;

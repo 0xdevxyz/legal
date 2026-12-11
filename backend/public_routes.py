@@ -1999,6 +1999,8 @@ async def fuehre_preview_scan_aus(url: str) -> Dict[str, Any]:
                 # Phase 7.1 Lead-Magnet: explizite Regulierungs-Reports
                 "bfsg_report": scan_result.get("bfsg_report"),
                 "ai_act_report": scan_result.get("ai_act_report"),
+                # Tarifauswahl der Ergebnisseite: vorhandener Banner, gemessen.
+                "banner_anbieter": (scan_result.get("banner_anbieter") or {}).get("name"),
                 "timestamp": datetime.now().isoformat()
             }
             
@@ -2103,6 +2105,33 @@ async def analyze_website_preview(request: AnalyzeRequest, http_request: Request
 # Hier gilt deshalb KEINE Aufnahmeschranke: die Anfrage ist nach Millisekunden
 # wieder weg, sie haelt nichts. Begrenzt wird stattdessen die Warteschlange
 # des Arbeiters.
+
+
+class TarifwahlAnfrage(BaseModel):
+    """Antworten der Tarifauswahl und die Messwerte, die die Landing schon hat."""
+    antworten: Dict[str, Any] = {}
+    messung: Dict[str, Any] = {}
+
+
+@public_router.post("/tarifwahl",
+                    dependencies=[Depends(rate_limit("tarifwahl", 40, 60))])
+async def tarifwahl_empfehlung(anfrage: TarifwahlAnfrage) -> Dict[str, Any]:
+    """Tarifempfehlung aus Scan-Messung und Kernfragen (tarifwahl.py).
+
+    Oeffentlich und ohne Sitzung, wie der Vorschau-Scan: gespeichert wird
+    nichts. Eine Logzeile je Empfehlung, ohne Adresse und ohne Person, damit
+    sich zaehlen laesst, wie oft die Auswahl benutzt wird und was sie raet.
+    """
+    import tarifwahl
+    ergebnis = tarifwahl.empfehlung(anfrage.antworten, anfrage.messung)
+    logger.info(
+        "tarifwahl tarif=%s module=%s websites=%s bfsg=%s banner=%s",
+        ergebnis["tarif"], ",".join(ergebnis["module"]) or "-",
+        anfrage.antworten.get("websites") if anfrage.antworten.get("websites") in tarifwahl.WEBSITES else "-",
+        ergebnis["bfsg"]["status"],
+        anfrage.antworten.get("banner") if anfrage.antworten.get("banner") in tarifwahl.BANNER else "-",
+    )
+    return ergebnis
 
 
 class AuftragAntwort(BaseModel):

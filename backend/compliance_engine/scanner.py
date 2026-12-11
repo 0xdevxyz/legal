@@ -354,6 +354,16 @@ def _zeitnot_hinweis(nicht_geschafft: "List[str]") -> Dict[str, Any]:
 MODUL_DECKT_AB = {"shop": ("pangv", "widerruf")}
 
 
+def _banner_anbieter(html, request_urls):
+    """Banner-Name fuer das Scan-Ergebnis; ein Fehler hier darf nie den Scan kosten."""
+    try:
+        from compliance_engine.banner_erkennung import erkenne
+        return erkenne(html, request_urls)
+    except Exception as e:  # pragma: no cover
+        logger.warning("Banner-Erkennung fehlgeschlagen: %s", e)
+        return None
+
+
 class ComplianceScanner:
     def __init__(self):
         self.session = None
@@ -1182,6 +1192,11 @@ class ComplianceScanner:
                 "next_steps": self._generate_next_steps(issues),
                 "has_accessibility_widget": has_accessibility_widget,
                 "tcf_data": tcf_data,
+                # Name eines vorhandenen Einwilligungs-Banners (Cookiebot,
+                # Borlabs ...). Die Tarifauswahl der Ergebnisseite belegt damit
+                # ihre Frage vor. Sagt nichts darueber, ob der Banner richtig
+                # arbeitet; das misst die Cookie-Pruefung.
+                "banner_anbieter": _banner_anbieter(rendered_html, render_request_urls),
                 "score_breakdown": ScoreCalculator.get_score_breakdown(issues),
                 # v4.0: Produktiv-Status & Grundsystem
                 "detected_cms": detected_cms,

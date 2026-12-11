@@ -64,6 +64,9 @@ EXEMPT_PATHS: Set[str] = {
     # obwohl alle Tests gruen waren: die pruefen die Funktion, nicht die
     # Middleware davor.
     "/api/analyze-auftrag",
+    # Tarifauswahl der Ergebnisseite (11.12.2026): oeffentlich, ohne Sitzung,
+    # speichert nichts. Gleiche Begruendung wie beim Vorschau-Scan darueber.
+    "/api/tarifwahl",
     "/api/v2/analyze",
     # Entkoppelter Vollscan (04.09.2026). Gleiche Begruendung wie beim
     # oeffentlichen Weg: das Dashboard ruft ihn wie /api/v2/analyze, und

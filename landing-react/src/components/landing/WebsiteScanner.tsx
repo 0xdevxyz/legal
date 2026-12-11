@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Shield, Cookie, FileText, Eye, AlertTriangle, CheckCircle, Search, Euro } from 'lucide-react';
 import { complianceApi } from '@/lib/api';
 import Entscheidung from './entscheidung/Entscheidung';
+import Tarifwahl, { LEERE_ANTWORTEN, type TarifAntworten } from './entscheidung/Tarifwahl';
 
 
 /**
@@ -38,10 +39,13 @@ export default function WebsiteScanner() {
   const [isScanning, setIsScanning] = useState(false);
   // Hochzaehlen, sobald sich die Form von scanData aendert - sonst zeigt ein
   // alter Eintrag aus dem localStorage stillschweigend falsche Werte an.
-  const SCAN_SCHEMA = 5; // 5: keine Kostenspanne mehr im Ergebnis (07.10.2026)
+  const SCAN_SCHEMA = 6; // 6: bannerAnbieter fuer die Tarifauswahl (11.12.2026)
 
   const [scanResult, setScanResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  // Antworten der Tarifauswahl. Sie liegen hier und nicht in der Komponente,
+  // weil die waehrend des Scans an anderer Stelle steht als im Ergebnis.
+  const [tarifAntworten, setTarifAntworten] = useState<TarifAntworten>(LEERE_ANTWORTEN);
 
   // Ergebnis beim Mount aus localStorage wiederherstellen
   useEffect(() => {
@@ -275,6 +279,8 @@ export default function WebsiteScanner() {
         // Phase 7.1 Regulierungs-Radar (Lead-Magnet)
         bfsg: apiData.bfsg_report ?? null,
         aiAct: apiData.ai_act_report ?? null,
+        // Name eines vorhandenen Cookie-Banners, gemessen (Tarifauswahl).
+        bannerAnbieter: apiData.banner_anbieter ?? null,
       };
 
       const scanData = {
@@ -433,8 +439,17 @@ export default function WebsiteScanner() {
           )}
         </div>
 
+        {/* Waehrend der Messung: die Fragen, die keine Messung beantwortet.
+            Der Scan braucht 16 bis 27 Sekunden; bis dahin stand hier nur ein
+            drehender Kreis im Knopf. */}
+        {isScanning && !scanResult && (
+          <div className="max-w-3xl mx-auto mb-12">
+            <Tarifwahl antworten={tarifAntworten} setAntworten={setTarifAntworten} scanResult={null} laeuft />
+          </div>
+        )}
+
         {/* 4 Säulen Preview */}
-        {!scanResult && !error && (
+        {!scanResult && !error && !isScanning && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
             {pillars.map((pillar) => {
               const Icon = pillar.icon;
@@ -656,6 +671,10 @@ export default function WebsiteScanner() {
                 );
               })}
             </div>
+
+            {/* Tarifauswahl: aus den Befunden darueber und den Angaben des
+                Besuchers eine begruendete Empfehlung. Siehe Tarifwahl.tsx. */}
+            <Tarifwahl antworten={tarifAntworten} setAntworten={setTarifAntworten} scanResult={scanResult} laeuft={false} />
 
             {/* Vom Befund zur Entscheidung: Rechner, Wegevergleich, Preis und
                 Risikoumkehr. Siehe entscheidung/Entscheidung.tsx. */}
