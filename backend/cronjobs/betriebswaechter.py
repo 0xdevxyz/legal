@@ -166,6 +166,77 @@ def bewerte_herzschlag(vergleich_pro_tag: float, aktuell_24h: int,
     return vergleich_pro_tag >= mindest_schnitt and aktuell_24h == 0
 
 
+UPDATE_STILLE_TAGE = 7
+UPDATE_STILLE_MIN_NEWS = 20
+
+
+def bewerte_update_stille(letztes_update, frische_news: int, jetzt=None):
+    """Meldungen kommen an, aber seit einer Woche wird keine mehr zu einem
+    Rechts-Update. Ohne frische Meldungen bleibt die Pruefung still: dann
+    liegt es an den Quellen, und das meldet `pruefe_rechtsquellen`."""
+    if letztes_update is None or frische_news < UPDATE_STILLE_MIN_NEWS:
+        return None
+    jetzt = jetzt or datetime.now(letztes_update.tzinfo)
+    tage = (jetzt - letztes_update).total_seconds() / 86400
+    if tage <= UPDATE_STILLE_TAGE:
+        return None
+    return (
+        "rechts-updates-stille",
+        f"Seit {tage:.0f} Tagen kein neues Rechts-Update, obwohl die Quellen in "
+        f"7 Tagen {frische_news} Meldungen geliefert haben. So sah der Ausfall "
+        f"vom 01.12.2026 aus (Sprachmodell lehnte jeden Aufruf ab). "
+        f"Log /var/log/complyo-legal-monitor.log und Modellnamen in ki_zugang.py pruefen.",
+    )
+
+
+KI_PROBE_STUNDE_UTC = 3
+
+
+async def pruefe_ki_modelle(stunde=None) -> list:
+    """Antworten die Modelle, an denen verkaufte Funktionen haengen?
+
+    Einmal am Tag je ein Kurzaufruf (5 Token) an das Text- und das
+    Schnellmodell. Ein Modell, das der Anbieter nicht mehr liefert, faellt so
+    am selben Tag auf und nicht erst, wenn ein Kunde einen Rechtstext
+    erzeugen will. `ki_zugang.chat` wuerde auf das naechste Modell der Kette
+    ausweichen; die Probe ruft deshalb `_chat_einmal`, sie will den Zustand
+    des eingetragenen Modells sehen, nicht den des Ersatzes.
+    """
+    stunde = datetime.now(timezone.utc).hour if stunde is None else stunde
+    if stunde != KI_PROBE_STUNDE_UTC:
+        return []
+    import ki_zugang
+    from compliance_engine import ai_budget
+
+    befunde = []
+    with ai_budget.konto_setzen(ai_budget.SYSTEM):
+        for rolle, modell in (("Textmodell", ki_zugang.MODELL_TEXT),
+                              ("Schnellmodell", ki_zugang.MODELL_SCHNELL)):
+            try:
+                antwort = await ki_zugang._chat_einmal(
+                    model=modell, messages=[{"role": "user", "content": "ok"}],
+                    zweck="Waechter Modellprobe", max_tokens=5, timeout=30,
+                )
+            except ki_zugang.BudgetErschoepft:
+                # Kein Modellausfall, aber die Probe hat nichts gesehen. Das
+                # muss dastehen, sonst ist eine blinde Probe eine gruene Probe.
+                befunde.append((
+                    "ki-probe-ohne-budget",
+                    "Die taegliche Probe der KI-Modelle konnte nicht laufen: das "
+                    "KI-Budget des Systemkontos laesst keinen Aufruf zu (Redis "
+                    "nicht erreichbar oder Tagesbudget aufgebraucht).",
+                ))
+                break
+            if not antwort.erfolg and antwort.modell_fehlt:
+                befunde.append((
+                    f"ki-modell-fehlt:{modell}",
+                    f"{rolle} {modell} wird vom Anbieter nicht mehr geliefert "
+                    f"({(antwort.fehler or '')[:120]}). Rechtstexte und Rechts-Monitor "
+                    f"laufen auf dem Ersatzmodell der Kette. Namen in backend/ki_zugang.py anpassen.",
+                ))
+    return befunde
+
+
 def lade_state() -> dict:
     try:
         return json.loads(STATE_PFAD.read_text())
@@ -257,6 +328,21 @@ async def pruefe_datenbank() -> list:
                     f"{alter.total_seconds() / 3600:.0f} h (Soll: täglich 05:00). "
                     f"Cron-Log /var/log/complyo-legal-monitor.log prüfen.",
                 ))
+
+        # 3b) Kommt beim Monitor auch etwas heraus? Der Puls oben sieht nur,
+        #     ob ein Lauf 'completed' schrieb. Vom 01.12. bis 11.12.2026 schrieb
+        #     er das jeden Tag, waehrend das Sprachmodell jeden Aufruf mit 404
+        #     ablehnte: elf Laeufe, null Rechts-Updates. Das Signal ist deshalb
+        #     das Ergebnis: Quellen liefern Meldungen, aber es entsteht kein
+        #     einziges Update mehr.
+        letztes_update = await conn.fetchval("SELECT MAX(created_at) FROM legal_updates")
+        frische_news = await conn.fetchval(
+            "SELECT count(*) FROM legal_news "
+            "WHERE COALESCE(fetched_date, created_at) >= NOW() - INTERVAL '7 days'"
+        ) or 0
+        stille = bewerte_update_stille(letztes_update, int(frische_news))
+        if stille:
+            befunde.append(stille)
 
         # 4) DSGVO-Hygiene: liegengebliebene Löschanträge
         liegend = await conn.fetchval(
@@ -454,6 +540,10 @@ CRON_MARKEN_DIR = Path(os.getenv("WAECHTER_CRON_MARKEN", "/data/waechter"))
 CRON_ERWARTET = {
     "farben": 8 * 24,       # Bannerfarben nachziehen, montags 05:20 UTC
     "pruefstand": 8 * 24,   # Pruefstand ueber den Bestand, sonntags 03:30 UTC
+    # Seit 11.12.2026: beide Laeufe standen seit dem Serverumzug (11.11.) wegen
+    # eines Rechtefehlers, 30 bzw. 2 Fehllaeufe, ohne dass es jemand sah.
+    "wissen": 2 * 24,       # Wissens-Updater, taeglich 07:00
+    "eurlex": 8 * 24,       # EUR-Lex-Crawler, montags 04:00
 }
 # pruefstand-lauf.sh meldet mit Exitcode 1 eine neue Verdachtsart oder einen
 # Score-Absturz: das IST der Befund, den Daniel sehen soll, mit eigenem Text.
@@ -1081,6 +1171,11 @@ async def main() -> int:
     except Exception as e:
         befunde.append(("routen-pruefung-abgestuerzt",
                         f"Kernrouten-Prüfung fehlgeschlagen: {e}"))
+    try:
+        befunde.extend(await pruefe_ki_modelle())
+    except Exception as e:
+        befunde.append(("ki-probe-abgestuerzt",
+                        f"Probe der KI-Modelle fehlgeschlagen: {e}"))
     try:
         befunde.extend(await pruefe_rechtsquellen())
     except Exception as e:

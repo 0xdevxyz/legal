@@ -25,6 +25,10 @@ SMTP_PASS_C="$(docker exec complyo-backend printenv SMTP_PASSWORD 2>/dev/null ||
 # falschen Aussteller und meldete elf Stunden lang fuenf "kaputte" Kernrouten,
 # die alle gesund waren. Deshalb wie bei SMTP: den Wert aus dem Container.
 FRONTEND_URL_C="$(docker exec complyo-backend printenv FRONTEND_URL 2>/dev/null || true)"
+# Seit 11.12.2026 probt der Waechter einmal taeglich die KI-Modelle. Jeder
+# KI-Aufruf haengt am Budget in Redis; ohne REDIS_URL sperrt das Budget
+# fail-closed und die Probe saehe nie ein Modell. Wert wie oben aus dem Container.
+REDIS_URL_C="$(docker exec complyo-backend printenv REDIS_URL 2>/dev/null || true)"
 
 # Backend read-only gemountet: der Wächter läuft immer mit dem aktuellen
 # Code-Stand, unabhängig davon, wann das Image zuletzt gebaut wurde.
@@ -39,6 +43,7 @@ exec docker run --rm \
   -e SMTP_USERNAME="$SMTP_USER_C" \
   -e SMTP_PASSWORD="$SMTP_PASS_C" \
   -e FRONTEND_URL="$FRONTEND_URL_C" \
+  -e REDIS_URL="$REDIS_URL_C" \
   -e WAECHTER_CONTAINER_STATUS="$CONTAINER_STATUS" \
   -e WAECHTER_FEHLER_1H="$FEHLER_1H" \
   -e WAECHTER_FEHLER_BEISPIELE="$FEHLER_BEISPIELE" \

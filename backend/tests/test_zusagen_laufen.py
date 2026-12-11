@@ -210,3 +210,51 @@ class TestAusfallBleibtNichtStill:
         monitor = LegalChangeMonitor("k", db_pool=MagicMock())
         ergebnis = await monitor.on_legal_change(MagicMock(), "1")
         assert ergebnis.get("skipped") is True
+
+
+# ---------------------------------------------------------------------------
+# Betriebswaechter: sieht den Ausfall, den er elf Tage nicht sah
+# ---------------------------------------------------------------------------
+
+class TestWaechterSiehtStilleUpdates:
+    def setup_method(self):
+        pytest.importorskip("feedparser")
+
+    def test_meldungen_ohne_updates_ist_ein_befund(self):
+        from datetime import datetime, timedelta
+        from cronjobs import betriebswaechter as bw
+        jetzt = datetime(2026, 12, 11, 12, 0)
+        befund = bw.bewerte_update_stille(jetzt - timedelta(days=11), 70, jetzt)
+        assert befund and befund[0] == "rechts-updates-stille"
+
+    def test_frisches_update_ist_kein_befund(self):
+        from datetime import datetime, timedelta
+        from cronjobs import betriebswaechter as bw
+        jetzt = datetime(2026, 12, 11, 12, 0)
+        assert bw.bewerte_update_stille(jetzt - timedelta(days=2), 70, jetzt) is None
+
+    def test_ohne_meldungen_schweigt_die_pruefung(self):
+        from datetime import datetime, timedelta
+        from cronjobs import betriebswaechter as bw
+        jetzt = datetime(2026, 12, 11, 12, 0)
+        assert bw.bewerte_update_stille(jetzt - timedelta(days=30), 3, jetzt) is None
+
+    @pytest.mark.asyncio
+    async def test_modellprobe_meldet_fehlendes_modell(self):
+        import ki_zugang
+        from cronjobs import betriebswaechter as bw
+
+        async def einmal(*, model, **kw):
+            return ki_zugang.KIAntwort(erfolg=False, modell=model,
+                                       fehler="HTTP 404: No allowed providers",
+                                       modell_fehlt=True)
+
+        with patch.object(ki_zugang, "_chat_einmal", einmal):
+            befunde = await bw.pruefe_ki_modelle(stunde=bw.KI_PROBE_STUNDE_UTC)
+        assert len(befunde) == 2
+        assert befunde[0][0].startswith("ki-modell-fehlt:")
+
+    @pytest.mark.asyncio
+    async def test_modellprobe_laeuft_nur_einmal_am_tag(self):
+        from cronjobs import betriebswaechter as bw
+        assert await bw.pruefe_ki_modelle(stunde=(bw.KI_PROBE_STUNDE_UTC + 1) % 24) == []

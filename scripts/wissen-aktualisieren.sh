@@ -13,7 +13,8 @@
 # Backend-Container nehmen, nicht aus der .env. Der Container traegt die
 # Fassung, die docker-compose gebaut hat, inklusive korrektem Passwort.
 #
-# Crontab (sudo): 0 7 * * * /home/clawd/saas/legal/scripts/wissen-aktualisieren.sh
+# Crontab (sudo), seit 11.12.2026 mit Marke fuer den Betriebswaechter:
+#   0 7 * * * /home/clawd/saas/legal/scripts/cron-lauf.sh wissen /home/clawd/saas/legal/scripts/wissen-aktualisieren.sh
 set -u
 cd /home/clawd/saas/legal
 
@@ -25,7 +26,17 @@ if [ -z "$REDIS_URL_C" ]; then
     exit 1
 fi
 
+# Der Lauf schreibt in den Ordner knowledge/ des Klons. Er laeuft deshalb
+# mit der Kennung, der dieser Ordner gehoert, nicht mit der des Images.
+# Gefunden am 11.12.2026: seit dem Umzug auf den neuen Server (11.11.) gehoert
+# der Ordner `administrator`, der Container lief als appuser (995) und brach
+# jeden Tag mit PermissionError ab, 30 Laeufe in Folge. Die juengste Datei war
+# vom 31.10., die Seite /knowledge versprach taegliche Befuellung.
+BESITZER="$(stat -c %u:%g /home/clawd/saas/legal/knowledge)"
+
 exec docker run --rm \
+  --user "$BESITZER" \
+  -e HOME=/tmp \
   --network legal_complyo-network \
   --env-file /home/clawd/saas/legal/.env \
   -e REDIS_URL="$REDIS_URL_C" \

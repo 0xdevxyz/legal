@@ -26,7 +26,17 @@ def _marke(tmp_path, name, exit_code=0, vor_stunden=1):
 @pytest.fixture
 def marken(tmp_path, monkeypatch):
     monkeypatch.setattr(bw, "CRON_MARKEN_DIR", tmp_path)
+    # Die Faelle unten pruefen das Verhalten an zwei Crons. Welche Crons im
+    # Betrieb erwartet werden, haelt test_erwartete_crons fest.
+    monkeypatch.setattr(bw, "CRON_ERWARTET", {"farben": 8 * 24, "pruefstand": 8 * 24})
     return tmp_path
+
+
+def test_erwartete_crons():
+    """Wissens-Updater und EUR-Lex standen vom 11.11. bis 11.12.2026 still
+    (Rechtefehler nach dem Serverumzug). Seitdem laufen sie mit Marke."""
+    assert {"farben", "pruefstand", "wissen", "eurlex"} <= set(bw.CRON_ERWARTET)
+    assert bw.CRON_ERWARTET["wissen"] <= 48
 
 
 def _schluessel(befunde):
