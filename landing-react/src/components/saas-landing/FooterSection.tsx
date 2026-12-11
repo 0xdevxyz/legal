@@ -56,6 +56,7 @@ export default function FooterSection() {
             <h2 className="text-gray-900 font-semibold text-sm mb-4">Kontakt</h2>
             <ul className="space-y-2.5 text-sm">
               <li><a href="mailto:support@complyo.de" className="hover:text-gray-900 transition-colors">support@complyo.de</a></li>
+              <li><a href="/fernwartung/" className="hover:text-gray-900 transition-colors">Fernwartung</a></li>
             </ul>
           </div>
         </div>
