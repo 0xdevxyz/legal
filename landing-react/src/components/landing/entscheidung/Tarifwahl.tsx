@@ -228,7 +228,7 @@ export default function Tarifwahl({
               ? 'Die Messung prüft gerade, ob ein bekannter Banner eingebunden ist.'
               : anbieter
                 ? `Gemessen: Auf Ihrer Website ist ${anbieter} eingebunden.`
-                : 'Gemessen: Keiner der bekannten Banner ist eingebunden.'}
+                : 'Gemessen: Im Quelltext der Startseite steht keiner der bekannten Banner. Einen Banner, der erst nachgeladen wird, sieht die Messung nicht immer.'}
             {b && b.cookies > 0 ? ` Im Bereich Cookies: ${befunde(b.cookies)}.` : ''}
           </p>
           <Auswahl

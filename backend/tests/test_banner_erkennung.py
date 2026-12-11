@@ -44,3 +44,24 @@ def test_fliesstext_ist_kein_einsatz():
 def test_nichts_gefunden_und_leere_eingabe():
     assert erkenne("<html><body><h1>Hallo</h1></body></html>") is None
     assert erkenne(None) is None and erkenne("", None) is None
+
+
+def test_real_cookie_banner_mit_verschleierten_adressen():
+    """Live-Fund 11.12.2026 (devowl.io): Skriptadressen sind Hashes, der Name
+    steht nur in der eingebetteten Konfiguration, mit JSON-Schrägstrichen."""
+    html = ('<script src="/wp-content/a1b2c3/dist/9f8e7d.js"></script>'
+            '<script id="x-js-extra">var cfg = {"slug":"real-cookie-banner-pro",'
+            '"textDomain":"real-cookie-banner","publicUrl":"https:\\/\\/x.de\\/wp-content'
+            '\\/plugins\\/real-cookie-banner-pro\\/public\\/"};</script>')
+    assert erkenne(html) == {"name": "Real Cookie Banner", "beleg": "skript"}
+
+
+def test_ladeschnipsel_im_eingebetteten_skript():
+    html = ('<script>(function(d){var s=d.createElement("script");'
+            's.src="https://consent.cookiebot.com/uc.js";d.head.appendChild(s);})(document);</script>')
+    assert erkenne(html) == {"name": "Cookiebot", "beleg": "skript"}
+
+
+def test_codebeispiel_ausserhalb_von_skripten_zaehlt_nicht():
+    html = '<pre><code>&lt;script src="https://consent.cookiebot.com/uc.js"&gt;</code></pre>'
+    assert erkenne(html) is None

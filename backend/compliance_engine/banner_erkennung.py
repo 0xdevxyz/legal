@@ -17,7 +17,19 @@ Cookie-Prüfung (was lädt vor der Einwilligung). Hier steht nur der Name.
 Die Muster sind bewusst eng (Hostname oder Plugin-Pfad, keine Alltagswörter),
 damit ein Blogartikel über Cookiebot nicht als Cookiebot-Einsatz zählt:
 gesucht wird nur in Skript- und Link-Adressen, in den mitgeschnittenen
-Netzwerkabrufen und in id/class-Kennungen, nie im Fließtext.
+Netzwerkabrufen, in id/class-Kennungen und im Inhalt eingebetteter Skripte,
+nie im Fließtext.
+
+Eingebettete Skripte zählen seit der Live-Nachmessung vom 11.12.2026 mit:
+Real Cookie Banner verschleiert seine Skriptadressen (Schutz vor
+Werbeblockern), der Name steht dort nur in der eingebetteten Konfiguration;
+auf devowl.io blieb die Erkennung deshalb leer. Dasselbe gilt für
+Ladeschnipsel, die die Banner-Adresse per JavaScript zusammensetzen.
+
+Grenze, die bleibt: Ein Banner, der erst über einen Tag Manager nachgeladen
+wird, steht nicht im Quelltext. Ohne Browser-Rendering sieht ihn diese
+Erkennung nicht (gemessen an cookiebot.com). Die Oberfläche sagt deshalb
+"im Quelltext nicht gefunden", nie "es gibt keinen".
 """
 from __future__ import annotations
 
@@ -32,7 +44,7 @@ _ANBIETER: List[Tuple[str, Tuple[str, ...], Tuple[str, ...]]] = [
     ("Usercentrics", ("app.usercentrics.eu", "web.cmp.usercentrics.eu", "privacy-proxy.usercentrics.eu"), ("usercentrics-root", "usercentrics-cmp")),
     ("OneTrust", ("cdn.cookielaw.org", "cookie-cdn.cookiepro.com"), ("onetrust-banner-sdk", "onetrust-consent-sdk")),
     ("Borlabs Cookie", ("/borlabs-cookie/",), ("borlabscookie", "borlabs-cookie")),
-    ("Real Cookie Banner", ("/real-cookie-banner/", "/real-cookie-banner-pro/"), ()),
+    ("Real Cookie Banner", ("/real-cookie-banner/", "/real-cookie-banner-pro/", '"textdomain":"real-cookie-banner"'), ()),
     ("Complianz", ("/complianz-gdpr/", "/complianz-gdpr-premium/"), ("cmplz-cookiebanner",)),
     ("CCM19", ("ccm19.de/", "/ccm19/"), ("ccm-root",)),
     ("consentmanager", ("consentmanager.net/", "cdn.consentmanager."), ("cmpbox",)),
@@ -51,14 +63,36 @@ _ADRESSE_RE = re.compile(r"""(?:src|href|data-src)\s*=\s*["']([^"']+)["']""", re
 _KENNUNG_RE = re.compile(r"""(?:id|class)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 
+# Nur echte Tags. Ein Codebeispiel im Text ("&lt;script src=...&gt;") ist
+# kein Tag und damit kein Einsatz.
+_LADE_TAG_RE = re.compile(r"<(?:script|link|iframe)\b[^>]*>", re.IGNORECASE)
+_TAG_RE = re.compile(r"<[a-zA-Z][^>]*>")
+
+
 def _adressen(html: str) -> List[str]:
-    return [a.lower() for a in _ADRESSE_RE.findall(html or "")]
+    return [
+        a.lower()
+        for tag in _LADE_TAG_RE.findall(html or "")
+        for a in _ADRESSE_RE.findall(tag)
+    ]
+
+
+_SKRIPT_RE = re.compile(r"<script\b[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+
+
+def _skriptinhalte(html: str) -> List[str]:
+    """Inhalte eingebetteter Skripte, klein geschrieben, JSON-Schrägstriche entschärft."""
+    return [
+        t.lower().replace("\\/", "/")
+        for t in _SKRIPT_RE.findall(html or "") if t.strip()
+    ]
 
 
 def _kennungen(html: str) -> set:
     worte: set = set()
-    for wert in _KENNUNG_RE.findall(html or ""):
-        worte.update(w for w in wert.lower().split() if w)
+    for tag in _TAG_RE.findall(html or ""):
+        for wert in _KENNUNG_RE.findall(tag):
+            worte.update(w for w in wert.lower().split() if w)
     return worte
 
 
@@ -70,8 +104,9 @@ def erkenne(html: Optional[str], request_urls: Optional[Iterable[str]] = None) -
         request_urls: mitgeschnittene Netzwerkabrufe des Browser-Renderings.
 
     Returns:
-        {"name": ..., "beleg": "adresse" | "kennung"} oder None. None heißt
-        "keinen der bekannten Banner gefunden", nicht "es gibt keinen".
+        {"name": ..., "beleg": "adresse" | "skript" | "kennung"} oder None.
+        None heißt "keinen der bekannten Banner gefunden", nicht "es gibt
+        keinen".
     """
     adressen = _adressen(html or "")
     for u in request_urls or []:
@@ -82,6 +117,10 @@ def erkenne(html: Optional[str], request_urls: Optional[Iterable[str]] = None) -
     for name, in_adresse, in_kennung in _ANBIETER:
         if any(m in a for m in in_adresse for a in adressen):
             return {"name": name, "beleg": "adresse"}
+    skripte = _skriptinhalte(html or "")
+    for name, in_adresse, in_kennung in _ANBIETER:
+        if any(m in t for m in in_adresse for t in skripte):
+            return {"name": name, "beleg": "skript"}
     for name, in_adresse, in_kennung in _ANBIETER:
         if any(k == m or k.startswith(m + "-") or k.startswith(m + "_") for m in in_kennung for k in kennungen):
             return {"name": name, "beleg": "kennung"}
