@@ -198,6 +198,11 @@ class LegalChangeMonitor:
             logger.warning("_fetch_news_since_last_run: kein db_pool — keine Quellen verfügbar")
             return []
         try:
+            # Nur Meldungen zu den Themen, die complyo prueft (dasselbe Muster
+            # wie die Presseschau). Vorher gingen alle Meldungen an das
+            # Sprachmodell, auch Strafprozessberichte; bei 50 Zeilen Obergrenze
+            # verdraengten sie die einschlaegigen.
+            from news_service import THEMEN_MUSTER
             async with self.db_pool.acquire() as conn:
                 last_run = await conn.fetchval(
                     """
@@ -213,10 +218,11 @@ class LegalChangeMonitor:
                         FROM legal_news
                         WHERE is_active = TRUE
                           AND COALESCE(fetched_date, created_at) > $1
+                          AND (title || ' ' || COALESCE(summary, '')) ~* $2
                         ORDER BY published_date DESC NULLS LAST
                         LIMIT 50
                         """,
-                        last_run,
+                        last_run, THEMEN_MUSTER,
                     )
                 else:
                     # Erster Lauf ohne Log-Historie: letzte 7 Tage als Startfenster
@@ -227,9 +233,11 @@ class LegalChangeMonitor:
                         FROM legal_news
                         WHERE is_active = TRUE
                           AND COALESCE(fetched_date, created_at) > NOW() - INTERVAL '7 days'
+                          AND (title || ' ' || COALESCE(summary, '')) ~* $1
                         ORDER BY published_date DESC NULLS LAST
                         LIMIT 50
-                        """
+                        """,
+                        THEMEN_MUSTER,
                     )
             return [dict(r) for r in rows]
         except Exception as e:
