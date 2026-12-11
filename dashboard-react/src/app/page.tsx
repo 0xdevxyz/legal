@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { AccessibilityWidget } from '@/components/accessibility/AccessibilityWidget'
 import { Orientierungsband } from '@/components/dashboard/Orientierungsband'
+import { EinrichtungsKarte } from '@/components/dashboard/EinrichtungsKarte'
 import { DashboardRaster } from '@/components/dashboard/anordnen/DashboardRaster'
 import { useDashboardMetrics } from '@/hooks/useMetrics'
 
@@ -61,6 +62,12 @@ export default function Page() {
               nächste Schritt. Steht bei JEDEM Besuch da — nicht nur beim ersten. */}
           <ErrorBoundary componentName="Orientierungsband">
             <Orientierungsband />
+          </ErrorBoundary>
+
+          {/* Einrichtung: sechs Schritte, jeder an einer Messung. Zugeklappt,
+              sobald alle gemessen erledigt sind. */}
+          <ErrorBoundary componentName="Einrichtung">
+            <EinrichtungsKarte />
           </ErrorBoundary>
 
           {/* Alle weiteren Module sind frei anordenbar (zwei Spalten, Ziehen
