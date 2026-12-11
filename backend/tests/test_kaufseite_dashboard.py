@@ -51,6 +51,13 @@ class TestKaufseite:
         assert wort not in KAUFSEITE.read_text(encoding="utf-8"), (
             f"'{wort}' steht auf der Kaufseite. Leistungszeilen kommen aus dem Backend.")
 
+    @frontend_da
+    @pytest.mark.parametrize("wort", OHNE_DECKUNG + ["automatischer Aktualisierung"])
+    def test_keine_zusage_ohne_deckung_im_paywall_dialog(self, wort):
+        dialog = KAUFSEITE.parents[2] / "components" / "dashboard" / "StripePaywallModal.tsx"
+        assert wort not in dialog.read_text(encoding="utf-8"), (
+            f"'{wort}' steht im Paywall-Dialog, dem letzten Bildschirm vor dem Kauf.")
+
     @pytest.mark.parametrize("wort", OHNE_DECKUNG + ["konform", "rechtssicher", "abmahnsicher"])
     def test_keine_zusage_ohne_deckung_in_der_tarifliste(self, wort):
         zeilen = [z for z in _plans_quelle().splitlines() if not z.strip().startswith("#")]

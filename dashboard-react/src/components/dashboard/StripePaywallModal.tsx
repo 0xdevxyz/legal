@@ -95,7 +95,7 @@ export const StripePaywallModal: React.FC<PaywallModalProps> = ({
             <ul className="space-y-3 text-white text-sm">
               <li className="flex items-start gap-2">
                 <Check className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <span><strong>Unbegrenzte KI-Fixes</strong> für diese Domain</span>
+                <span><strong>Änderungsvorschläge und Reparaturen zur Laufzeit</strong> für diese Domain</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -107,7 +107,7 @@ export const StripePaywallModal: React.FC<PaywallModalProps> = ({
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <span><strong>KI-Rechtstexte</strong> mit automatischer Aktualisierung</span>
+                <span><strong>Rechtstext-Vorlagen</strong>, KI-gestützt, keine Rechtsberatung</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-5 h-5 flex-shrink-0 mt-0.5" />
