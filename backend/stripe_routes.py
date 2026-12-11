@@ -31,6 +31,7 @@ import uuid
 from database_service import DatabaseService
 from herkunft import kauf_festhalten
 from stripe_steuer import STEUER_IM_CHECKOUT
+from stripe_kunde import kunde_fuer_checkout, kunde_argumente, B2B_HINWEIS_IM_CHECKOUT
 
 logger = logging.getLogger(__name__)
 
@@ -311,7 +312,7 @@ async def create_checkout_session(
 
         async with db_service.pool.acquire() as conn:
             _user_row = await conn.fetchrow(
-                "SELECT email FROM users WHERE id = $1", user_id
+                "SELECT email, company FROM users WHERE id = $1", user_id
             )
         if not _user_row:
             raise HTTPException(status_code=401, detail="User not found")
@@ -457,8 +458,13 @@ async def create_checkout_session(
             logger.info(f"Domain added to checkout metadata: {request.domain}")
         
         logger.info(f"Checkout success_url={request.success_url}")
+        # Kunde mit Firma aus dem Konto, damit sie auf der Rechnung steht
+        # (stripe_kunde.py). Ohne Firma oder bei Fehler: customer_email.
+        async with db_service.pool.acquire() as conn:
+            _kunde_id = await kunde_fuer_checkout(
+                conn, user_id, user_email, _user_row['company'], _stripe_key)
         checkout_session = stripe.checkout.Session.create(
-            customer_email=user_email,
+            **kunde_argumente(_kunde_id, user_email),
             # Keine feste Liste der Bezahlarten. Welche moeglich sind,
             # entscheidet das Stripe-Dashboard (Automatic payment methods);
             # Stripe zeigt dem Kunden dann, was fuer sein Land und die
@@ -489,6 +495,7 @@ async def create_checkout_session(
             billing_address_collection='required',
             # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
             **STEUER_IM_CHECKOUT,
+            **B2B_HINWEIS_IM_CHECKOUT,
             locale='de',
             api_key=_stripe_key
         )

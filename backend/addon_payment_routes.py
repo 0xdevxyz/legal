@@ -17,6 +17,7 @@ from database_service import db_service
 from dependencies import get_current_user
 from adressen import dashboard_url
 from stripe_steuer import STEUER_IM_CHECKOUT
+from stripe_kunde import B2B_HINWEIS_IM_CHECKOUT
 
 router = APIRouter(prefix="/api/addons", tags=["Add-Ons"])
 security = HTTPBearer()
@@ -396,6 +397,7 @@ async def subscribe_to_addon(
             billing_address_collection='required',
             # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
             **STEUER_IM_CHECKOUT,
+            **B2B_HINWEIS_IM_CHECKOUT,
             locale='de'
         )
         
@@ -473,6 +475,7 @@ async def purchase_onetime_addon(
             billing_address_collection='required',
             # Stripe Tax und USt-IdNr., siehe stripe_steuer.py
             **STEUER_IM_CHECKOUT,
+            **B2B_HINWEIS_IM_CHECKOUT,
             locale='de'
         )
         
