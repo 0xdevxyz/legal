@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 
-// Wortlaut der Erzaehlung der Fassung vom 11.12.2026 (sechs Bloecke, 56 Sekunden:
+// Wortlaut der Erzaehlung der Fassung vom 12.12.2026 (sechs Bloecke, 56 Sekunden:
 // Figuren in Block eins, drei und sechs, echte Produktaufnahmen der eigenen Seiten
 // in Block zwei, vier und fuenf; am Ende die Karte mit Preis und Adresse).
 // Aenderungen am Video muessen hier und in der VTT-Spur nachgezogen
@@ -23,7 +23,7 @@ export const TRANSKRIPT = [
   'Dann die Reparatur: Vorschläge, die du freigibst, und ein Cookie-Banner in den ' +
     'Farben deiner Website. Per Plugin für WordPress und Joomla.',
   'Jede Änderung wird im Browser nachgemessen. Das Protokoll ist öffentlich, ' +
-    'offene Punkte eingeschlossen. Geprüft wird täglich neu.',
+    'offene Punkte eingeschlossen. Geprüft wird jede Woche neu.',
   'Der Scan ist kostenlos. Danach ab 29 Euro im Monat. Prüfe deine Website auf complyo.de.',
 ];
 

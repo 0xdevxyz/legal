@@ -47,18 +47,16 @@ FLAECHEN = [
     "backend/compliance_engine/nachweis_generator.py",
     "backend/compliance_engine/nachweis_seite.py",
     "backend/compliance_engine/workflow_engine.py",
+    # Erklärvideo v9: seit 12.12.2026 "Geprüft wird jede Woche neu."
+    "landing-react/src/components/Erklaervideo.tsx",
+    "landing-react/public/videos/complyo-erklaervideo.de.vtt",
 ]
 
-# Noch nicht umgestellt, mit Grund. Der Wortlaut dieser Dateien muss dem Ton
-# des Videos gleichen; er ändert sich erst mit der neuen Sprachaufnahme.
-# Sobald "täglich" dort weg ist, schlägt test_offene_flaechen_sind_noch_offen
+# Noch nicht umgestellte Flächen, je Datei mit Grund. Derzeit leer: das
+# Erklärvideo ist seit dem 12.12.2026 umgestellt. Neue Einträge nur mit Grund;
+# sobald "täglich" dort weg ist, schlägt test_offene_flaechen_sind_noch_offen
 # an: dann den Eintrag nach FLAECHEN ziehen, damit er bewacht ist.
-NOCH_OFFEN = {
-    "landing-react/src/components/Erklaervideo.tsx":
-        "Transkript des Erklärvideos v9, Satz 'Geprüft wird täglich neu.'",
-    "landing-react/public/videos/complyo-erklaervideo.de.vtt":
-        "Untertitel des Erklärvideos v9, derselbe Satz",
-}
+NOCH_OFFEN: dict = {}
 
 
 def _lies(rel: str) -> str:
