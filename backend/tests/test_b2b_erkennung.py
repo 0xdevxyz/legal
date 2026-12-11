@@ -92,3 +92,21 @@ class TestShopAblauf:
             f"die Einstufung muss sichtbar sein, sonst ist nicht nachvollziehbar, "
             f"warum zwei Pflichten nicht geprueft wurden: {titel}"
         )
+
+
+# ── Klausel "keine Vertraege mit Verbrauchern" (loqal.io, 11.12.2026) ──────
+
+def test_keine_vertraege_mit_verbrauchern_ist_b2b():
+    from compliance_engine.checks.shop_check import _b2b_im_text
+    assert _b2b_im_text(
+        "es werden keine verträge mit verbrauchern abgeschlossen.", "Test")
+    assert _b2b_im_text(
+        "es werden keine vertraege mit verbrauchern geschlossen.", "Test")
+
+
+def test_gegenprobe_vertraege_mit_verbrauchern_ohne_ausschluss():
+    from compliance_engine.checks.shop_check import _b2b_im_text
+    assert not _b2b_im_text(
+        "für verträge mit verbrauchern gilt das gesetzliche widerrufsrecht.", "Test")
+    assert not _b2b_im_text(
+        "verzugszinsen bei rechtsgeschäften, an denen verbraucher nicht beteiligt sind.", "Test")

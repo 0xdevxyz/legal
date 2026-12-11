@@ -85,6 +85,10 @@ B2B_MUSTER = [
     r'richtet\s+sich\s+(?:ausschlie(?:ß|ss)lich\s+)?an\s+(?:gewerbliche\s+kunden|unternehmer|gewerbetreibende)',
     r'unternehmer\s+im\s+sinne\s+(?:des|von)\s+§\s*14\s*bgb',
     r'kein[e]?\s+(?:vertragsschluss|verkauf|angebot)\s+(?:mit|an)\s+verbraucher',
+    # "Es werden keine Vertraege mit Verbrauchern abgeschlossen." (AGB von
+    # loqal.io, 11.12.2026: trotz dieser Klausel Widerruf und
+    # Kuendigungsknopf als kritisch gemeldet, Saeule Pflichttexte auf 0).
+    r'keine\s+vertr(?:ä|ae)ge\s+mit\s+verbrauchern',
     r'nicht\s+an\s+verbraucher',
     r'vertragsschluss\s+mit\s+verbrauchern?[^.]{0,40}?\s+ist\s+ausgeschlossen',
     r'ausschlie(?:ß|ss)lich\s+(?:f(?:ü|ue)r|an)\s+gewerbliche',
