@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { ArrowLeft, Shield } from 'lucide-react';
-import { ANBIETER, ANBIETER_ANSCHRIFT } from '@/lib/anbieter';
+import { ANBIETER, ANBIETER_ANSCHRIFT, TELEFON_LINK } from '@/lib/anbieter';
 import AnbieterUnvollstaendig from '@/components/legal/AnbieterUnvollstaendig';
 
 // Der Verantwortliche in Abschnitt 2 war bis zum 01.09.2026 frei erfunden:
@@ -170,7 +170,7 @@ export default function DatenschutzPage() {
                     <p className="mt-3">
                       Telefon:{' '}
                       <a
-                        href={'tel:' + ANBIETER.telefon.replace(/[^+0-9]/g, '')}
+                        href={TELEFON_LINK}
                         className="text-akzent-700 underline"
                       >
                         {ANBIETER.telefon}

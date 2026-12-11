@@ -48,7 +48,7 @@ export const ANBIETER: Anbieterangaben = {
   land: 'Deutschland',
   email: 'info@complyo.de',
   datenschutzEmail: 'datenschutz@complyo.de',
-  telefon: '+49 173 8448941',
+  telefon: '+49 (0) 178 456 2006',
   ustIdNr: 'DE405368946',
 };
 
@@ -75,3 +75,10 @@ export const ANBIETER_FEHLENDE_PFLICHTFELDER: string[] = [
 ].filter((feld): feld is string => feld !== null);
 
 export const ANBIETER_UNVOLLSTAENDIG = ANBIETER_FEHLENDE_PFLICHTFELDER.length > 0;
+
+/**
+ * Rufnummer für tel:-Verweise. Die Anzeige trägt die Schreibweise mit "(0)";
+ * die Null in Klammern gehört nicht in die wählbare Nummer, sonst entsteht
+ * +490178… statt +49178….
+ */
+export const TELEFON_LINK = 'tel:' + ANBIETER.telefon.replace(/\(0\)/g, '').replace(/[^+0-9]/g, '');

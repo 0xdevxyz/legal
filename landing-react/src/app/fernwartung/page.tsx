@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ANBIETER } from '@/lib/anbieter';
+import { ANBIETER, TELEFON_LINK } from '@/lib/anbieter';
 
 /**
  * Downloadseite des Fernwartungsprogramms (Klon von https://loqal.io/fernwartung/).
@@ -46,8 +46,6 @@ const SCHRITTE: { titel: string; text: string }[] = [
 ];
 
 export default function FernwartungPage() {
-  const telefonLink = 'tel:' + ANBIETER.telefon.replace(/[^+\d]/g, '');
-
   return (
     <main id="inhalt" tabIndex={-1} className="min-h-screen bg-white">
       <div className="container mx-auto px-4 pt-28 pb-16 max-w-3xl">
@@ -118,7 +116,7 @@ export default function FernwartungPage() {
           <p>Nach der Sitzung können Sie das Programm einfach schließen oder wieder löschen.</p>
           <p>
             Bei Fragen können Sie uns gern anrufen:{' '}
-            <a href={telefonLink} className="text-akzent-700 underline underline-offset-2 hover:text-akzent-800">
+            <a href={TELEFON_LINK} className="text-akzent-700 underline underline-offset-2 hover:text-akzent-800">
               {ANBIETER.telefon}
             </a>
             .

@@ -39,7 +39,7 @@ LAND = "Deutschland"
 EMAIL = "info@complyo.de"
 SUPPORT_EMAIL = "support@complyo.de"
 DATENSCHUTZ_EMAIL = "datenschutz@complyo.de"
-TELEFON = "+49 173 8448941"
+TELEFON = "+49 (0) 178 456 2006"
 UST_ID = "DE405368946"
 
 #: "Koburger Straße 198, 04416 Markkleeberg"

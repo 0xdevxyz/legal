@@ -4,7 +4,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { ArrowLeft, Mail, MapPin, Phone, Receipt, User } from 'lucide-react';
-import { ANBIETER } from '@/lib/anbieter';
+import { ANBIETER, TELEFON_LINK } from '@/lib/anbieter';
 import AnbieterUnvollstaendig from '@/components/legal/AnbieterUnvollstaendig';
 
 /**
@@ -71,7 +71,7 @@ export default function ImpressumPage() {
                 {ANBIETER.telefon && (
                   <div className="flex items-center gap-3">
                     <Phone className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                    <a href={'tel:' + ANBIETER.telefon.replace(/[^+0-9]/g, '')} className="hover:text-akzent-700 transition-colors">
+                    <a href={TELEFON_LINK} className="hover:text-akzent-700 transition-colors">
                       {ANBIETER.telefon}
                     </a>
                   </div>
