@@ -158,6 +158,206 @@ async def get_websites(user=Depends(get_current_user)):
         print(traceback.format_exc())
         raise HTTPException(status_code=500, detail="Failed to fetch websites")
 
+async def lege_zeile_an(conn, user_id, url: str, score, datum, anzahl: int = 1,
+                        jurisdiction: Optional[str] = None):
+    """Neue Zeile in tracked_websites, zaehlt user_limits.websites_count hoch.
+
+    Die erste Website eines Kontos wird die primaere. Die Tarifgrenze prueft der
+    Aufrufer: save_website antwortet mit 403, der Scan legt still nichts an.
+    """
+    website_count = await conn.fetchval(
+        "SELECT COUNT(*) FROM tracked_websites WHERE user_id = $1", user_id)
+    is_primary = (website_count == 0)
+    # jurisdiction mit anlegen: ein beim Anlegen mitgesendeter Override ging
+    # frueher verloren. NULL = kein Override (Account-Default gilt).
+    website = await conn.fetchrow("""
+        INSERT INTO tracked_websites (
+            user_id, url, last_score, last_scan_date,
+            scan_count, is_primary, jurisdiction
+        )
+        VALUES ($1, $2, $3, $4, $7, $5, $6)
+        RETURNING
+            id, url, last_score, last_scan_date,
+            scan_count, is_primary, jurisdiction
+    """, user_id, url, score, datum, is_primary, jurisdiction, anzahl)
+    await conn.execute("""
+        UPDATE user_limits
+        SET websites_count = websites_count + 1
+        WHERE user_id = $1
+    """, user_id)
+    return website
+
+
+async def lege_banner_konfiguration_an(conn, user_id, url: str) -> None:
+    """Vorgabe-Konfiguration des Banners fuer eine neu angelegte Website.
+
+    Legt nichts an, wenn es zur Kennung schon eine gibt (Erstbesitz bleibt).
+    Ein Fehler hier ist nicht kritisch und bricht das Anlegen nicht.
+    """
+    try:
+        from urllib.parse import urlparse
+        import json
+
+        # Generate site_id from URL
+        parsed_url = urlparse(url if url.startswith('http') else f'https://{url}')
+        hostname = parsed_url.netloc or parsed_url.path
+        hostname = hostname.replace('www.', '')
+        site_id = hostname.replace('.', '-').lower()
+
+        # Prüfe ob bereits eine Config existiert
+        existing_config = await conn.fetchrow(
+            "SELECT id FROM cookie_banner_configs WHERE site_id = $1",
+            site_id
+        )
+
+        if not existing_config:
+            # Farben der Website scrapen für Banner-Vorschlag
+            scraped_primary = '#7c3aed'
+            scraped_accent = '#8b5cf6'
+            scraped_text = '#333333'
+            scraped_bg = '#ffffff'
+            try:
+                from website_crawler import WebsiteCrawler
+                from bs4 import BeautifulSoup
+                from ssrf_protection import validate_url, SSRFError
+                _crawl_url = url if url.startswith('http') else f'https://{url}'
+                try:
+                    _crawl_url = validate_url(_crawl_url)
+                except SSRFError:
+                    _crawl_url = None
+                # Derselbe Weg wie Scan und Designer: erst die gerenderte
+                # Seite (was Besucher sehen), Marke ungedunkelt; nur wenn
+                # der Browser nichts liefert, der Quelltext-Extraktor.
+                _gerendert_farben = None
+                if _crawl_url:
+                    from compliance_engine.markenfarben_gerendert import markenfarben_vorschlag
+                    _gerendert_farben = await markenfarben_vorschlag(_crawl_url, timeout_s=15.0)
+                if _gerendert_farben:
+                    scraped_primary = _gerendert_farben['primary_color']
+                    scraped_accent = _gerendert_farben['accent_color']
+                    scraped_text = _gerendert_farben['text_color']
+                    scraped_bg = _gerendert_farben['bg_color']
+                    logger.info(f"✅ Farben gerendert für {url}: {scraped_primary} / {scraped_accent}")
+                elif _crawl_url:
+                    import aiohttp as _aiohttp
+                    _timeout = _aiohttp.ClientTimeout(total=10)
+                    async with sichere_session(timeout=_timeout) as _session:
+                        async with _session.get(
+                            _crawl_url,
+                            headers={'User-Agent': 'Mozilla/5.0 (compatible; ComplyoBot/1.0)'},
+                            allow_redirects=True
+                        ) as _resp:
+                            if _resp.status == 200:
+                                _html = await _resp.text()
+                                _soup = BeautifulSoup(_html, 'lxml')
+                                _crawler = WebsiteCrawler()
+                                _colors = _crawler.extract_brand_colors(_soup, _html)
+                                if _colors.get('scraped'):
+                                    scraped_primary = _colors['primary_color']
+                                    scraped_accent = _colors['accent_color']
+                                    scraped_text = _colors['text_color']
+                                    scraped_bg = _colors['bg_color']
+                                    logger.info(f"✅ Farben gescrapt für {url}: {scraped_primary} / {scraped_accent}")
+            except Exception as _color_err:
+                logger.warning(f"Farb-Scraping fehlgeschlagen (nicht kritisch): {_color_err}")
+
+            # Erstelle Default-Cookie-Banner-Konfiguration
+            default_texts = {
+                "de": {
+                    "title": "Datenschutz-Präferenz",
+                    "description": "Wir benötigen Ihre Einwilligung, bevor Sie unsere Website weiter besuchen können.\n\nWenn Sie unter 16 Jahre alt sind und Ihre Einwilligung zu optionalen Services geben möchten, müssen Sie Ihre Erziehungsberechtigten um Erlaubnis bitten.\n\nWir verwenden Cookies und andere Technologien auf unserer Website. Einige von ihnen sind essenziell, während andere uns helfen, diese Website und Ihre Erfahrung zu verbessern.",
+                    "accept_all": "Alle akzeptieren",
+                    "reject_all": "Nur notwendige",
+                    "accept_selected": "Speichern",
+                    "settings": "Einstellungen",
+                    "necessary": "Essenziell",
+                    "necessaryDesc": "Essenzielle Services ermöglichen grundlegende Funktionen.",
+                    "functional": "Funktional",
+                    "functionalDesc": "Funktionale Cookies speichern Ihre Präferenzen.",
+                    "analytics": "Statistiken",
+                    "analyticsDesc": "Statistik-Cookies helfen uns zu verstehen, wie Besucher interagieren.",
+                    "marketing": "Externe Medien",
+                    "marketingDesc": "Inhalte von Videoplattformen und Social-Media werden standardmäßig blockiert.",
+                    "privacy_link": "Datenschutzerklärung",
+                    "imprint_link": "Impressum"
+                }
+            }
+
+            await conn.execute("""
+                INSERT INTO cookie_banner_configs (
+                    site_id, user_id, layout, primary_color, accent_color,
+                    text_color, bg_color, button_style, position, width_mode,
+                    texts, services, show_on_pages, geo_restriction,
+                    auto_block_scripts, respect_dnt, cookie_lifetime_days,
+                    show_branding, is_active, last_scan_url
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+            """,
+                site_id,
+                user_id,
+                'box_modal',        # Default Layout
+                scraped_primary,    # Primary Color (gescrapt oder Fallback)
+                scraped_accent,     # Accent Color (gescrapt oder Fallback)
+                scraped_text,       # Text Color
+                scraped_bg,         # Background Color
+                'rounded',    # Button Style
+                'center',     # Position
+                'boxed',      # Width Mode
+                json.dumps(default_texts),
+                json.dumps([]),  # Services - leer, wird durch Scan gefüllt
+                json.dumps({"all": True, "exclude": []}),
+                json.dumps({"enabled": False, "countries": []}),
+                True,         # Auto-block scripts
+                True,         # Respect DNT
+                365,          # Cookie lifetime
+                True,         # Show branding
+                True,         # Is active
+                url      # Last scan URL
+            )
+            logger.info(f"✅ Cookie-Banner-Config erstellt für site_id: {site_id}")
+    except Exception as e:
+        logger.warning(f"Cookie-Banner-Config konnte nicht erstellt werden: {e}")
+        # Nicht kritisch - kann später manuell erstellt werden
+
+
+async def lege_nach_scan_an(conn, user_id: int, url: str, score):
+    """Website nach dem ersten angemeldeten Vollscan anlegen, wenn Platz ist.
+
+    Anlass (12.12.2026, Konto 42): Wer die Adresse im Eingabefeld des
+    Dashboards eintrug, bekam einen Scan samt Verlauf, aber keine Zeile in
+    tracked_websites. Die legte nur der Einrichtungsassistent an. Folge: das
+    Dashboard zeigte den Score, die Einrichtung blieb bei "Noch keine Website
+    angelegt", und die woechentliche Ueberwachung lief nie an.
+
+    Gibt (Zeile, neu_angelegt) zurueck. Zeile ist None, wenn die Tarifgrenze
+    erreicht ist (der Scan einer weiteren Adresse bleibt ein einzelner Scan)
+    oder das Anlegen scheitert.
+    Wirft nicht, der Scan ist an dieser Stelle schon gespeichert.
+    """
+    try:
+        # Dieselbe Seite steht mal mit, mal ohne www. oder Schraegstrich da:
+        # dann gehoert der Scan an die vorhandene Zeile, keine zweite.
+        vorhanden = await conn.fetchrow(
+            """SELECT id FROM tracked_websites
+               WHERE user_id = $1
+                 AND regexp_replace(lower(url), '^https?://(www\\.)?|/+$', '', 'g') = $2
+               ORDER BY is_primary DESC, created_at ASC LIMIT 1""",
+            user_id, _adresskern(url))
+        if vorhanden:
+            return vorhanden, False
+        grenze = await conn.fetchrow(
+            "SELECT websites_max, websites_count FROM user_limits WHERE user_id = $1", user_id)
+        if grenze and grenze["websites_count"] >= grenze["websites_max"]:
+            return None, False
+        website = await lege_zeile_an(conn, user_id, url, score, datetime.utcnow())
+    except Exception as e:
+        logger.error(f"Website {url} nach Scan nicht angelegt (Konto {user_id}): {e}")
+        return None, False
+    logger.info(f"Website {url} nach erstem Scan angelegt (Konto {user_id})")
+    await lege_banner_konfiguration_an(conn, user_id, url)
+    return website, True
+
+
 @router.post("", response_model=WebsiteResponse)
 async def save_website(data: WebsiteCreate, user=Depends(get_current_user)):
     """Save or update a tracked website"""
@@ -218,13 +418,6 @@ async def save_website(data: WebsiteCreate, user=Depends(get_current_user)):
                         detail=f"Website limit reached ({user_limits['websites_max']} websites)"
                     )
                 
-                # Check if this is the first website (make it primary)
-                website_count = await conn.fetchval("""
-                    SELECT COUNT(*) FROM tracked_websites WHERE user_id = $1
-                """, user_id)
-                
-                is_primary = (website_count == 0)
-
                 # War die Seite schon gescannt, bevor sie getrackt wurde (Scan auf der
                 # Startseite, Onboarding), gehoeren Wert und Datum des letzten Scans an
                 # die neue Zeile. Sonst steht sie mit dem Platzhalter 0 und scan_count 1
@@ -255,152 +448,11 @@ async def save_website(data: WebsiteCreate, user=Depends(get_current_user)):
                         start_datum = vorher["scan_timestamp"] or start_datum
                         start_anzahl = int(vorher["anzahl"] or 1)
 
-                # Create new website
-                # jurisdiction mit anlegen — ein beim Anlegen mitgesendeter Override
-                # ging bisher verloren. NULL = kein Override (Account-Default gilt).
-                website = await conn.fetchrow("""
-                    INSERT INTO tracked_websites (
-                        user_id, url, last_score, last_scan_date,
-                        scan_count, is_primary, jurisdiction
-                    )
-                    VALUES ($1, $2, $3, $4, $7, $5, $6)
-                    RETURNING
-                        id, url, last_score, last_scan_date,
-                        scan_count, is_primary, jurisdiction
-                """, user_id, data.url, start_score, start_datum, is_primary, site_jurisdiction, start_anzahl)
-                
-                # Update user_limits.websites_count
-                await conn.execute("""
-                    UPDATE user_limits
-                    SET websites_count = websites_count + 1
-                    WHERE user_id = $1
-                """, user_id)
-                
-                # ✅ NEU: Erstelle automatisch eine Cookie-Banner-Konfiguration
-                try:
-                    from urllib.parse import urlparse
-                    import json
-                    
-                    # Generate site_id from URL
-                    parsed_url = urlparse(data.url if data.url.startswith('http') else f'https://{data.url}')
-                    hostname = parsed_url.netloc or parsed_url.path
-                    hostname = hostname.replace('www.', '')
-                    site_id = hostname.replace('.', '-').lower()
-                    
-                    # Prüfe ob bereits eine Config existiert
-                    existing_config = await conn.fetchrow(
-                        "SELECT id FROM cookie_banner_configs WHERE site_id = $1",
-                        site_id
-                    )
-                    
-                    if not existing_config:
-                        # Farben der Website scrapen für Banner-Vorschlag
-                        scraped_primary = '#7c3aed'
-                        scraped_accent = '#8b5cf6'
-                        scraped_text = '#333333'
-                        scraped_bg = '#ffffff'
-                        try:
-                            from website_crawler import WebsiteCrawler
-                            from bs4 import BeautifulSoup
-                            from ssrf_protection import validate_url, SSRFError
-                            _crawl_url = data.url if data.url.startswith('http') else f'https://{data.url}'
-                            try:
-                                _crawl_url = validate_url(_crawl_url)
-                            except SSRFError:
-                                _crawl_url = None
-                            # Derselbe Weg wie Scan und Designer: erst die gerenderte
-                            # Seite (was Besucher sehen), Marke ungedunkelt; nur wenn
-                            # der Browser nichts liefert, der Quelltext-Extraktor.
-                            _gerendert_farben = None
-                            if _crawl_url:
-                                from compliance_engine.markenfarben_gerendert import markenfarben_vorschlag
-                                _gerendert_farben = await markenfarben_vorschlag(_crawl_url, timeout_s=15.0)
-                            if _gerendert_farben:
-                                scraped_primary = _gerendert_farben['primary_color']
-                                scraped_accent = _gerendert_farben['accent_color']
-                                scraped_text = _gerendert_farben['text_color']
-                                scraped_bg = _gerendert_farben['bg_color']
-                                logger.info(f"✅ Farben gerendert für {data.url}: {scraped_primary} / {scraped_accent}")
-                            elif _crawl_url:
-                                import aiohttp as _aiohttp
-                                _timeout = _aiohttp.ClientTimeout(total=10)
-                                async with sichere_session(timeout=_timeout) as _session:
-                                    async with _session.get(
-                                        _crawl_url,
-                                        headers={'User-Agent': 'Mozilla/5.0 (compatible; ComplyoBot/1.0)'},
-                                        allow_redirects=True
-                                    ) as _resp:
-                                        if _resp.status == 200:
-                                            _html = await _resp.text()
-                                            _soup = BeautifulSoup(_html, 'lxml')
-                                            _crawler = WebsiteCrawler()
-                                            _colors = _crawler.extract_brand_colors(_soup, _html)
-                                            if _colors.get('scraped'):
-                                                scraped_primary = _colors['primary_color']
-                                                scraped_accent = _colors['accent_color']
-                                                scraped_text = _colors['text_color']
-                                                scraped_bg = _colors['bg_color']
-                                                logger.info(f"✅ Farben gescrapt für {data.url}: {scraped_primary} / {scraped_accent}")
-                        except Exception as _color_err:
-                            logger.warning(f"Farb-Scraping fehlgeschlagen (nicht kritisch): {_color_err}")
+                website = await lege_zeile_an(
+                    conn, user_id, data.url, start_score, start_datum, start_anzahl, site_jurisdiction)
 
-                        # Erstelle Default-Cookie-Banner-Konfiguration
-                        default_texts = {
-                            "de": {
-                                "title": "Datenschutz-Präferenz",
-                                "description": "Wir benötigen Ihre Einwilligung, bevor Sie unsere Website weiter besuchen können.\n\nWenn Sie unter 16 Jahre alt sind und Ihre Einwilligung zu optionalen Services geben möchten, müssen Sie Ihre Erziehungsberechtigten um Erlaubnis bitten.\n\nWir verwenden Cookies und andere Technologien auf unserer Website. Einige von ihnen sind essenziell, während andere uns helfen, diese Website und Ihre Erfahrung zu verbessern.",
-                                "accept_all": "Alle akzeptieren",
-                                "reject_all": "Nur notwendige",
-                                "accept_selected": "Speichern",
-                                "settings": "Einstellungen",
-                                "necessary": "Essenziell",
-                                "necessaryDesc": "Essenzielle Services ermöglichen grundlegende Funktionen.",
-                                "functional": "Funktional",
-                                "functionalDesc": "Funktionale Cookies speichern Ihre Präferenzen.",
-                                "analytics": "Statistiken",
-                                "analyticsDesc": "Statistik-Cookies helfen uns zu verstehen, wie Besucher interagieren.",
-                                "marketing": "Externe Medien",
-                                "marketingDesc": "Inhalte von Videoplattformen und Social-Media werden standardmäßig blockiert.",
-                                "privacy_link": "Datenschutzerklärung",
-                                "imprint_link": "Impressum"
-                            }
-                        }
-                        
-                        await conn.execute("""
-                            INSERT INTO cookie_banner_configs (
-                                site_id, user_id, layout, primary_color, accent_color,
-                                text_color, bg_color, button_style, position, width_mode,
-                                texts, services, show_on_pages, geo_restriction,
-                                auto_block_scripts, respect_dnt, cookie_lifetime_days,
-                                show_branding, is_active, last_scan_url
-                            )
-                            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-                        """,
-                            site_id,
-                            user_id,
-                            'box_modal',        # Default Layout
-                            scraped_primary,    # Primary Color (gescrapt oder Fallback)
-                            scraped_accent,     # Accent Color (gescrapt oder Fallback)
-                            scraped_text,       # Text Color
-                            scraped_bg,         # Background Color
-                            'rounded',    # Button Style
-                            'center',     # Position
-                            'boxed',      # Width Mode
-                            json.dumps(default_texts),
-                            json.dumps([]),  # Services - leer, wird durch Scan gefüllt
-                            json.dumps({"all": True, "exclude": []}),
-                            json.dumps({"enabled": False, "countries": []}),
-                            True,         # Auto-block scripts
-                            True,         # Respect DNT
-                            365,          # Cookie lifetime
-                            True,         # Show branding
-                            True,         # Is active
-                            data.url      # Last scan URL
-                        )
-                        logger.info(f"✅ Cookie-Banner-Config erstellt für site_id: {site_id}")
-                except Exception as e:
-                    logger.warning(f"Cookie-Banner-Config konnte nicht erstellt werden: {e}")
-                    # Nicht kritisch - kann später manuell erstellt werden
+                
+                await lege_banner_konfiguration_an(conn, user_id, data.url)
                 
                 # Trigger Legal Text Generator für neue Website
                 try:

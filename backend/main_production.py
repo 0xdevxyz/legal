@@ -1478,7 +1478,13 @@ async def fuehre_v2_scan_aus(
                 "SELECT id FROM tracked_websites WHERE user_id = $1 AND url = $2",
                 user_id_int, scan_result["url"]
             )
-            
+            neu_angelegt = False
+            if not tracked_site:
+                # Erster Scan einer Adresse: als Website des Kontos anlegen,
+                # solange der Tarif Platz hat (website_routes.lege_nach_scan_an).
+                tracked_site, neu_angelegt = await website_routes.lege_nach_scan_an(
+                    connection, user_id_int, scan_result["url"], scan_result["compliance_score"])
+
             if tracked_site:
                 # Scanner liefert pillar_scores als Liste [{"pillar": ..., "score": ...}].
                 # Frühere Version las nicht existente *_score-Keys → score_history
@@ -1505,19 +1511,21 @@ async def fuehre_v2_scan_aus(
                     scan_result["compliance_score"],
                     json.dumps(pillar_scores)
                 )
-                await connection.execute(
-                    # rescan_* wird mitgeloescht: der Scan erfuellt die Anforderung.
-                    # Bleibt das Flag stehen, markiert _flag_websites_for_rescan()
-                    # die Site bei kuenftigen Legal-Updates nie wieder.
-                    """
-                    UPDATE tracked_websites
-                    SET last_score = $1, last_scan_date = NOW(), scan_count = scan_count + 1,
-                        rescan_required = FALSE, rescan_reason = NULL,
-                        rescan_triggered_by = NULL, rescan_flagged_at = NULL
-                    WHERE id = $2
-                    """,
-                    scan_result["compliance_score"], tracked_site["id"]
-                )
+                # Eine eben angelegte Zeile traegt Wert, Datum und scan_count 1 schon.
+                if not neu_angelegt:
+                    await connection.execute(
+                        # rescan_* wird mitgeloescht: der Scan erfuellt die Anforderung.
+                        # Bleibt das Flag stehen, markiert _flag_websites_for_rescan()
+                        # die Site bei kuenftigen Legal-Updates nie wieder.
+                        """
+                        UPDATE tracked_websites
+                        SET last_score = $1, last_scan_date = NOW(), scan_count = scan_count + 1,
+                            rescan_required = FALSE, rescan_reason = NULL,
+                            rescan_triggered_by = NULL, rescan_flagged_at = NULL
+                        WHERE id = $2
+                        """,
+                        scan_result["compliance_score"], tracked_site["id"]
+                    )
 
         # Fix-Erzeugung (Alt-Texte, Kontrast-/Struktur-Marker) — fail-open wie
         # im /api/analyze-Pfad; ein Fehler hier darf den Scan nie brechen.

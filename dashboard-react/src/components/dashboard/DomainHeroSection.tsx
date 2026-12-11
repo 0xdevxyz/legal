@@ -10,7 +10,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import ScanProgressPanel from './ScanProgressPanel';
-import { darfStartseitenScanUebernehmen } from '@/lib/scan-zuordnung';
+import { darfStartseitenScanUebernehmen, gleicheSeite } from '@/lib/scan-zuordnung';
 
 interface DomainHeroSectionProps {
   onAnalyze?: (url: string) => void;
@@ -203,6 +203,22 @@ export const DomainHeroSection: React.FC<DomainHeroSectionProps> = ({
       // 1/25 stehen, obwohl sechs Seiten getrackt sind. Stattdessen den
       // Server erneut fragen: der neue Scan steckt bereits in der Historie.
       queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] });
+
+      // Der erste Scan einer Adresse legt sie serverseitig als Website an
+      // (website_routes.lege_nach_scan_an). Die Einrichtung zaehlt genau diese
+      // Zeile: neu fragen, und der Auswahl die echte Kennung geben statt der
+      // vorlaeufigen aus Date.now(), unter der der Server nichts findet.
+      queryClient.invalidateQueries({ queryKey: ['einrichtung'] });
+      try {
+        const liste = await getTrackedWebsites({ frisch: true });
+        const zeile = liste.find((w) => gleicheSeite(w.url, domain));
+        const jetzt = useDashboardStore.getState().currentWebsite;
+        if (zeile && jetzt && gleicheSeite(jetzt.url, domain)) {
+          setCurrentWebsite({ ...jetzt, id: String(zeile.id) });
+        }
+      } catch {
+        // Nicht kritisch: beim naechsten Laden kommt die Kennung aus der Liste.
+      }
 
       // Call optional callback
       if (onAnalyze) {

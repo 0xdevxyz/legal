@@ -199,6 +199,8 @@ export const WebsiteAnalysis: React.FC = () => {
         // gleich fuer welche Seite er lief.
         queryClient.invalidateQueries({ queryKey: ['dashboard-metrics'] });
         queryClient.invalidateQueries({ queryKey: ['latest-scan'] });
+        // Schritt "Erste Prüfung" der Einrichtung haengt an diesem Scan.
+        queryClient.invalidateQueries({ queryKey: ['einrichtung'] });
 
         const { setAnalysisData, setCurrentWebsite, currentWebsite: jetzt } = useDashboardStore.getState();
 
