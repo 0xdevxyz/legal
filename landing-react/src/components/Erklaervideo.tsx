@@ -2,9 +2,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 
-// Wortlaut der Erzaehlung der Fassung vom 18.09.2026 (sieben Bloecke; die Bloecke
-// vier bis sechs sind echte Aufnahmen aus dem angemeldeten Backoffice, Kundendomains
-// verdeckt; am Ende ein Abbinder mit Logo und Adresse). Aenderungen am Video muessen hier und in der VTT-Spur nachgezogen
+// Wortlaut der Erzaehlung der Fassung vom 11.12.2026 (sechs Bloecke, 56 Sekunden:
+// Figuren in Block eins, drei und sechs, echte Produktaufnahmen der eigenen Seiten
+// in Block zwei, vier und fuenf; am Ende die Karte mit Preis und Adresse).
+// Aenderungen am Video muessen hier und in der VTT-Spur nachgezogen
 // werden — sonst steht neben dem Video ein Text, der nicht dazu gehoert.
 //
 // Diese Komponente ist aus HeroSection herausgeloest, weil das Video seit dem
@@ -13,20 +14,17 @@ import { Pause, Play, Volume2, VolumeX } from 'lucide-react';
 // Video an einer Stelle nachgezogen wird und an der anderen ein Transkript
 // stehen bleibt, das nicht mehr zum Ton passt.
 export const TRANSKRIPT = [
-  'Bäckermeister Kern mit zwölf Angestellten hält die Website für fertig. ' +
-    'Das Recht wird es nie, vier Lücken bleiben unbemerkt.',
-  'Sein Cookie-Banner hat keinen Knopf zum Ablehnen, und in der ' +
-    'Datenschutzerklärung fehlt das Programm, das seine Besucher zählt und auswertet.',
-  'Ein Foto bleibt für Vorleseprogramme stumm, im Impressum fehlt der Vorname. ' +
-    'Seine Agentur prüft dreißig Websites von Hand.',
-  'complyo prüft Barrierefreiheit, Datenschutz, Cookies und Pflichttexte, ' +
-    'jeder Befund mit Rechtsgrundlage.',
-  'Für viele Befunde schlägt complyo Reparaturen vor und misst deren Wirkung. ' +
-    'Freigeben muss ein Mensch, nicht die Maschine.',
-  'Täglich prüft complyo Ihre Website neu und die Rechtsquellen. Neue Pflichten ' +
-    'der Branche meldet es mit Frist und Aufgabe.',
-  'Am Ende bekommt jede geprüfte Website ihr eigenes öffentliches Protokoll, ' +
-    'offene Punkte eingeschlossen. Prüfen Sie Ihre Website.',
+  'Deine Website ist fertig. Die Pflichten dahinter ändern sich weiter: ' +
+    'Barrierefreiheit, Cookies, Datenschutz und Rechtstexte.',
+  'Gib deine Adresse ein. complyo misst im Browser, was deine Seite wirklich lädt, ' +
+    'und zeigt dir die Lücken, Bereich für Bereich.',
+  'Welche Pflichten für deinen Betrieb gelten, hängt von Größe und Angebot ab. ' +
+    'complyo fragt nach und ordnet ein.',
+  'Dann die Reparatur: Vorschläge, die du freigibst, und ein Cookie-Banner in den ' +
+    'Farben deiner Website. Per Plugin für WordPress und Joomla.',
+  'Jede Änderung wird im Browser nachgemessen. Das Protokoll ist öffentlich, ' +
+    'offene Punkte eingeschlossen. Geprüft wird täglich neu.',
+  'Der Scan ist kostenlos. Danach ab 29 Euro im Monat. Prüfe deine Website auf complyo.de.',
 ];
 
 // Gemeinsamer Stil der beiden Bedienknoepfe auf dem Video. Der Fokusrahmen
@@ -91,7 +89,7 @@ export default function Erklaervideo() {
         <div className="w-3 h-3 rounded-full bg-gray-300" />
         <div className="w-3 h-3 rounded-full bg-gray-300" />
         <div className="w-3 h-3 rounded-full bg-gray-300" />
-        <span className="ml-3 text-xs text-gray-500">complyo – in 72 Sekunden erklärt</span>
+        <span className="ml-3 text-xs text-gray-500">complyo – in 56 Sekunden erklärt</span>
       </div>
 
       <div className="relative">
@@ -105,11 +103,11 @@ export default function Erklaervideo() {
           poster="/videos/complyo-erklaervideo-poster.jpg"
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          aria-label="Erklärvideo: Wie complyo Websites gegen Barrierefreiheit, Datenschutz, Cookie-Einwilligung und Pflichttexte prüft, Reparaturen zur Freigabe vorschlägt, täglich neue Rechtspflichten meldet und für jede geprüfte Website ein öffentliches Prüfprotokoll erstellt. Das vollständige Transkript steht unter dem Video."
+          aria-label="Erklärvideo: Wie complyo eine Website im Browser misst, die Pflichten nach Größe und Angebot des Betriebs einordnet, Reparaturen zur Freigabe vorschlägt, ein Cookie-Banner in den Farben der Website liefert und jede Änderung in einem öffentlichen Prüfprotokoll nachweist. Das vollständige Transkript steht unter dem Video."
         >
           <source src="/videos/complyo-erklaervideo.mp4" type="video/mp4" />
-          {/* Die im Bild eingebrannten Untertitel sind weder
-              abschaltbar noch maschinell lesbar. Diese Spur ist es. */}
+          {/* Die Merksaetze im Bild sind weder abschaltbar noch
+              maschinell lesbar. Diese Spur traegt den vollen Wortlaut. */}
           <track
             kind="captions"
             srcLang="de"
