@@ -33,6 +33,57 @@ function getGaugeGradientId(score: number): string {
   return 'gaugeGreen';
 }
 
+// Rueckmeldung je Saeule aus dem Backend (compliance_engine/saeulen_details.py).
+// Die Zahl allein zeigt keinen Fortschritt, solange eine Saeule auf 0 steht.
+interface SaeulenDetail {
+  kritisch: number;
+  warnungen: number;
+  punkte: number;
+  kritisch_ausgang?: number;
+  grund_null?:
+    | { art: 'kern_fehlt'; titel: string }
+    | { art: 'abzug'; kritisch_gezaehlt: number; frei_ab: number }
+    | null;
+}
+
+const SAEULEN_NAMEN: Record<string, string> = {
+  gdpr: 'DSGVO',
+  cookies: 'Cookie',
+  accessibility: 'Barriere',
+  legal: 'Rechtstexte',
+};
+
+function punkteWort(n: number, eins: string, viele: string): string {
+  return n === 1 ? eins : viele;
+}
+
+/** "2 von 5 kritischen Punkten offen" oder, ohne frueheren hoeheren Stand,
+ *  "5 kritische Punkte offen". */
+function fortschrittText(kritisch: number, ausgang: number | undefined): string {
+  if (kritisch === 0) {
+    return ausgang && ausgang > 0
+      ? `Alle ${ausgang} ${punkteWort(ausgang, 'kritische Punkt', 'kritischen Punkte')} behoben`
+      : 'Keine kritischen Punkte offen';
+  }
+  if (ausgang && ausgang > kritisch) {
+    return `${kritisch} von ${ausgang} kritischen Punkten offen`;
+  }
+  return `${kritisch} ${punkteWort(kritisch, 'kritischer Punkt', 'kritische Punkte')} offen`;
+}
+
+/** Warum eine Saeule auf 0 steht, in einem Satz. */
+function grundText(detail: SaeulenDetail): string | null {
+  const g = detail.grund_null;
+  if (!g) return null;
+  if (g.art === 'kern_fehlt') {
+    return `Steht auf 0, weil ein Pflichtelement fehlt: ${g.titel}`;
+  }
+  if (g.frei_ab <= 0) {
+    return 'Steht auf 0. Die Zahl steigt, sobald kein kritischer Punkt mehr offen ist.';
+  }
+  return `Steht auf 0. Die Zahl steigt, sobald höchstens ${g.frei_ab} ${punkteWort(g.frei_ab, 'kritischer Punkt', 'kritische Punkte')} offen ${punkteWort(g.frei_ab, 'ist', 'sind')}.`;
+}
+
 function getScoreLabel(score: number): string {
   if (score <= 40) return 'Kritisch';
   if (score <= 60) return 'Verbesserungswürdig';
@@ -104,6 +155,17 @@ export const ComplianceGauge: React.FC<ComplianceGaugeProps> = ({ userName, scor
   const cookieScore = getPillarScore('cookies', 'cookie');
   const barriereScore = getPillarScore('accessibility', 'barrierefreiheit');
 
+  // Offene Punkte je Saeule und Grund einer Null. Fehlt bei Scans, die vor
+  // dem 11.12.2026 gespeichert wurden und noch nicht neu geladen sind.
+  const saeulenDetails: Record<string, SaeulenDetail> =
+    (analysisData as any)?.pillar_details ?? {};
+  const TAB_SAEULE: Record<string, string> = {
+    dsgvo: 'gdpr',
+    cookie: 'cookies',
+    barriere: 'accessibility',
+    rechtstexte: 'legal',
+  };
+
   const tabs: GaugeTab[] = [
     { key: 'gesamt', label: 'Gesamt', score: gesamtScore },
     { key: 'dsgvo', label: 'DSGVO', score: dsgvoScore },
@@ -132,6 +194,31 @@ export const ComplianceGauge: React.FC<ComplianceGaugeProps> = ({ userName, scor
     animFrameRef.current = requestAnimationFrame(animate);
     return () => { if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current); };
   }, [targetScore]);
+
+  // Zeilen unter dem Tacho: Fortschritt, und je Saeule auf 0 der Grund.
+  const rueckmeldung: { fortschritt: string | null; gruende: string[] } = (() => {
+    const eintraege = Object.entries(saeulenDetails);
+    if (eintraege.length === 0) return { fortschritt: null, gruende: [] };
+    if (activeTab === 'gesamt') {
+      const kritisch = eintraege.reduce((n, [, d]) => n + (d.kritisch ?? 0), 0);
+      const ausgang = eintraege.reduce(
+        (n, [, d]) => n + (d.kritisch_ausgang ?? d.kritisch ?? 0), 0);
+      const gruende = eintraege
+        .map(([id, d]) => {
+          const text = grundText(d);
+          return text ? `${SAEULEN_NAMEN[id] ?? id}: ${text}` : null;
+        })
+        .filter((t): t is string => !!t);
+      return { fortschritt: fortschrittText(kritisch, ausgang), gruende };
+    }
+    const detail = saeulenDetails[TAB_SAEULE[activeTab]];
+    if (!detail) return { fortschritt: null, gruende: [] };
+    const text = grundText(detail);
+    return {
+      fortschritt: fortschrittText(detail.kritisch, detail.kritisch_ausgang),
+      gruende: text ? [text] : [],
+    };
+  })();
 
   const dashOffset = GAUGE_CIRCUMFERENCE - (animatedScore / 100) * GAUGE_CIRCUMFERENCE;
   const color = getGaugeColor(animatedScore);
@@ -290,6 +377,31 @@ export const ComplianceGauge: React.FC<ComplianceGaugeProps> = ({ userName, scor
           <span className="inline-block w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
           <span className="text-sm font-medium" style={{ color }}>{scoreLabel}</span>
         </div>
+
+        {/* Fortschritt und Grund einer Null: die Zahl bleibt bei vielen
+            kritischen Punkten auf 0, auch wenn einzelne behoben sind. */}
+        {rueckmeldung.fortschritt && (
+          <p
+            className="mt-2 text-xs font-medium text-center"
+            style={{ color: textSecondary }}
+            data-testid="tacho-fortschritt"
+          >
+            {rueckmeldung.fortschritt}
+          </p>
+        )}
+        {rueckmeldung.gruende.length > 0 && (
+          <ul className="mt-1.5 space-y-1 w-full" data-testid="tacho-gruende">
+            {rueckmeldung.gruende.map((g) => (
+              <li
+                key={g}
+                className="text-[11px] leading-snug text-center"
+                style={{ color: textSecondary }}
+              >
+                {g}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {/* Mini score-breakdown row */}

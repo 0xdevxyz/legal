@@ -97,6 +97,11 @@ def _grundlage_fuer_saeule(saeule: str) -> str:
     return "DSGVO"
 
 
+def _saeulen_details_modul():
+    from . import saeulen_details
+    return saeulen_details
+
+
 @dataclass
 class ComplianceIssue:
     category: str
@@ -676,6 +681,10 @@ class ComplianceScanner:
         # Unterseiten-Befunde tragen die Einordnung der Startseite nach;
         # fuer die Startseiten-Befunde ist der Aufruf idempotent.
         alle = _bfsg.anwenden(alle, ergebnis.get("bfsg_einordnung"))
+        # Verbraucherpflichten nach Profil (b2b_profil.py), nur Rechtsraum "de".
+        if (ergebnis.get("jurisdiction") or "de") == "de":
+            import b2b_profil as _b2b_profil
+            alle = _b2b_profil.anwenden(alle, unternehmensprofil)
 
         # Ungeprüfte Säulen aus dem Erst-Scan durchreichen: scheiterte dort z.B.
         # der axe-Check, lag für die Säule KEINE Evidenz vor (Status UNVERIFIED).
@@ -705,6 +714,10 @@ class ComplianceScanner:
             for pillar, score in _scores["pillar_scores"].items()
         ]
         ergebnis["pillar_status"] = _scores["pillar_status"]
+        # Was je Saeule offen ist und warum eine Saeule auf 0 steht.
+        from . import saeulen_details as _saeulen_details
+        ergebnis["pillar_details"] = _saeulen_details.berechne(
+            alle, _scores["pillar_scores"].keys())
         ergebnis["total_issues"] = len(alle)
         ergebnis["critical_issues"] = len([i for i in alle if i.severity == "critical"])
         ergebnis["warning_issues"] = len([i for i in alle if i.severity == "warning"])
@@ -1104,6 +1117,12 @@ class ComplianceScanner:
                 if kontext.jurisdiction == "de" else None
             )
             issues = _bfsg.anwenden(issues, einordnung)
+            # Verbraucherpflichten des Shop-Checks nach Profil: nennt das
+            # Profil ein reines B2B-Angebot und fehlt die Klausel auf der
+            # Website, wird aus den kritischen Befunden eine Warnung.
+            if kontext.jurisdiction == "de":
+                import b2b_profil as _b2b_profil
+                issues = _b2b_profil.anwenden(issues, kontext.unternehmensprofil)
 
             # ✅ v4.0 Klassifizierung: Bearbeitungsaufwand pro Issue (für Hinweise/Priorisierung)
             for _issue in issues:
@@ -1152,6 +1171,9 @@ class ComplianceScanner:
                     for pillar, score in _pillar_scores.items()
                 ],
                 "pillar_status": _pillar_status,
+                # Was je Saeule offen ist und warum eine Saeule auf 0 steht.
+                "pillar_details": _saeulen_details_modul().berechne(
+                    issues, _pillar_scores.keys()),
                 # BFSG-Einordnung und Messprotokoll, siehe bfsg_einordnung.py
                 # und messprotokoll.py. positive_checks sind geprüfte Regeln
                 # ohne Abweichung, keine aus Abwesenheit geschlossenen Erfolge.

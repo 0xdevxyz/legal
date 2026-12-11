@@ -134,6 +134,7 @@ class AnalysisResponse(BaseModel):
     issues: List[ComplianceIssue]  # Changed from list to List[ComplianceIssue]
     positive_checks: Optional[List[Dict[str, Any]]] = []  # Messprotokoll: geprüfte Regeln ohne Abweichung
     bfsg_einordnung: Optional[Dict[str, Any]] = None  # BFSG nach Profil: applies | check | not_indicated
+    pillar_details: Optional[Dict[str, Any]] = None  # offene Punkte je Saeule, Grund einer Null
     pillar_scores: Optional[List[PillarScore]] = []  # NEW: Säulen-Scores
     issue_groups: Optional[List[Dict[str, Any]]] = []  # ✅ NEU: Gruppierte Issues
     grouping_stats: Optional[Dict[str, Any]] = {}  # ✅ NEU: Gruppierungs-Statistiken
@@ -677,6 +678,23 @@ async def analyze_website_public(request: AnalyzeRequest, http_request: Request,
             from compliance_engine import scan_progress as _fs_ende
             _fs_ende.abschliessen(request.scan_token)
 
+            # Offene Punkte je Saeule mit Ausgangsstand aus frueheren Scans
+            # dieser Website. Ohne Konto oder bei Lesefehler bleibt es bei den
+            # Details des Scans selbst.
+            saeulen_rueckmeldung = scan_result.get("pillar_details")
+            try:
+                if db_pool is not None and user_id not in (None, ""):
+                    import saeulen_verlauf as _sv
+                    async with db_pool.acquire() as _sv_conn:
+                        saeulen_rueckmeldung = await _sv.rueckmeldung(
+                            _sv_conn, user_id, scan_result.get("url", url),
+                            locals().get("scan_id"),
+                            scan_result.get("issues") or [],
+                            _sv.saeulen_aus(scan_result.get("pillar_scores")),
+                        ) or saeulen_rueckmeldung
+            except Exception as _sv_fehler:
+                logger.warning("Saeulen-Rueckmeldung ohne Ausgangsstand: %r", _sv_fehler)
+
             response_data = AnalysisResponse(
                 success=True,
                 url=scan_result.get("url", url),
@@ -684,6 +702,7 @@ async def analyze_website_public(request: AnalyzeRequest, http_request: Request,
                 issues=structured_issues,
                 positive_checks=positive_checks,
                 bfsg_einordnung=scan_result.get("bfsg_einordnung"),
+                pillar_details=saeulen_rueckmeldung,
                 pillar_scores=pillar_scores,  # ✅ NEU: Säulen-Scores
                 issue_groups=issue_groups,  # ✅ NEU: Gruppierte Issues (immer Liste)
                 grouping_stats=grouping_stats,  # ✅ NEU: Gruppierungs-Statistiken (immer Dict)
@@ -826,6 +845,7 @@ def _minimal_response_from_scan(url: str, scan_result: Dict[str, Any]) -> "Analy
         issues=issues,
         positive_checks=scan_result.get("positive_checks") or [],
         bfsg_einordnung=scan_result.get("bfsg_einordnung"),
+        pillar_details=scan_result.get("pillar_details"),
         pillar_scores=pillar_scores,
         issue_groups=[],
         grouping_stats={},

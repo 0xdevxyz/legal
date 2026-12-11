@@ -1835,6 +1835,17 @@ async def get_workflow_progress(current_user: dict = Depends(get_current_user)):
 
 # ========== SCAN PERSISTENCE ENDPOINTS ==========
 
+async def _saeulen_rueckmeldung(connection, user_id: int, scan_dict: dict) -> dict:
+    """Offene Punkte je Saeule, Ausgangsstand und Grund einer Null fuer den
+    gespeicherten Scan (saeulen_verlauf.py)."""
+    import saeulen_verlauf
+    return await saeulen_verlauf.rueckmeldung(
+        connection, user_id, scan_dict.get("url"), scan_dict.get("scan_id"),
+        scan_dict.get("issues") or [],
+        saeulen_verlauf.saeulen_aus(scan_dict.get("pillar_scores")),
+    )
+
+
 @app.get("/api/scans/latest")
 async def get_latest_scan(current_user: dict = Depends(get_current_user)):
     """
@@ -1901,6 +1912,10 @@ async def get_latest_scan(current_user: dict = Depends(get_current_user)):
                     "issues": rang_anreichern(ohne_eurobetraege(scan_dict.get('issues', []))),
                     "recommendations": scan_dict.get('recommendations', []),
                     "pillar_scores": scan_dict.get('pillar_scores', []),
+                    # Offene Punkte je Saeule, Ausgangsstand aus frueheren
+                    # Scans derselben Website, Grund einer Null.
+                    "pillar_details": await _saeulen_rueckmeldung(
+                        connection, int(current_user["id"]), scan_dict),
                     # ✅ NEU: Issue-Gruppen für professionelle UX
                     "issue_groups": ohne_eurobetraege(scan_dict.get('issue_groups', [])),
                     "grouping_stats": scan_dict.get('grouping_stats', {})
