@@ -196,6 +196,30 @@ ONETIME_ADDONS = {
     }
 }
 
+# Add-ons, die zugesagt, aber nicht lieferbar sind. Sie stehen weder im
+# oeffentlichen Katalog, noch lassen sie sich kaufen.
+#
+# Abgleich Versprechen gegen Tatsachen, 11.12.2026: der Katalog fuehrte
+# "24/7 Support", "Response-Zeit < 2 Stunden", "Dedizierter Support-Spezialist"
+# und ein "AI Act Audit durch zertifizierte Compliance-Experten" mit
+# "Rechtsgutachten", zwei davon mit hinterlegtem Stripe-Preis, also kaufbar.
+# Hinter keinem steht Personal, der Expertenservice ist seit 29.07.2026
+# stillgelegt, und ein Rechtsgutachten duerfte complyo ohne Anwalt gar nicht
+# verkaufen (RDG). Die Eintraege bleiben im Woerterbuch, damit der Webhook
+# einen Altkauf noch zuordnen kann. Wieder anbieten heisst: Leistung
+# nachweislich bereitstellen, Text pruefen, dann hier austragen.
+NICHT_LIEFERBAR = frozenset({
+    "priority_support",
+    "expert_ai_audit",
+    "implementation_support",
+    "custom_integration",
+})
+
+
+def _lieferbar(katalog: dict) -> dict:
+    return {k: v for k, v in katalog.items() if k not in NICHT_LIEFERBAR}
+
+
 # ==================== REQUEST/RESPONSE MODELS ====================
 
 class AddAddonRequest(BaseModel):
@@ -303,8 +327,8 @@ async def get_addons_catalog():
         return angereichert
 
     return {
-        "monthly_addons": _mit_buchbarkeit(MONTHLY_ADDONS),
-        "onetime_addons": _mit_buchbarkeit(ONETIME_ADDONS)
+        "monthly_addons": _mit_buchbarkeit(_lieferbar(MONTHLY_ADDONS)),
+        "onetime_addons": _mit_buchbarkeit(_lieferbar(ONETIME_ADDONS))
     }
 
 @router.get("/my-addons")
@@ -332,7 +356,7 @@ async def subscribe_to_addon(
     """
     
     # Check if addon exists
-    if addon_key not in MONTHLY_ADDONS:
+    if addon_key not in MONTHLY_ADDONS or addon_key in NICHT_LIEFERBAR:
         raise HTTPException(
             status_code=404,
             detail=f"Add-on '{addon_key}' nicht gefunden"
@@ -423,7 +447,7 @@ async def purchase_onetime_addon(
     """
     
     # Check if addon exists
-    if addon_key not in ONETIME_ADDONS:
+    if addon_key not in ONETIME_ADDONS or addon_key in NICHT_LIEFERBAR:
         raise HTTPException(
             status_code=404,
             detail=f"Add-on '{addon_key}' nicht gefunden"

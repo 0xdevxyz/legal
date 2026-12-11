@@ -35,6 +35,23 @@ WARTEPLAN_202 = (4, 8, 12)        # drei Wiederholungen, hoechstens 24 s Warten
 UMLEITUNGEN_MAX = 5               # 3xx sind Wegbeschreibungen, keine Fehler
 
 
+# Themen, zu denen complyo prueft. Eine Meldung ausserhalb davon gehoert nicht
+# in die Presseschau. Bewusst einfache Teilwoerter ohne Wortgrenzen: dasselbe
+# Muster filtert in Python (beim Speichern) und in Postgres (beim Ausliefern
+# des Altbestands), und die beiden kennen verschiedene Wortgrenzen-Zeichen.
+THEMEN_MUSTER = (
+    "datenschutz|dsgvo|gdpr|cookie|einwilligung|tracking|tdddg|ttdsg|"
+    "barrierefrei|bfsg|wcag|impressum|telemedien|digitale-dienste|"
+    "wettbewerbsrecht|uwg|abmahn|widerrufs|online-shop|onlineshop|"
+    "onlinehandel|e-commerce|ki-verordnung|ai act|ai-act|data act|e-rechnung"
+)
+_THEMEN_RE = re.compile(THEMEN_MUSTER, re.IGNORECASE)
+
+
+def betrifft_webseitenrecht(title: str, summary: str) -> bool:
+    return bool(_THEMEN_RE.search(f"{title or ''} {summary or ''}"))
+
+
 class Abrufergebnis(NamedTuple):
     """Was ein Feed-Abruf ergeben hat.
 
@@ -348,7 +365,13 @@ class NewsService:
             return datetime.now()
     
     def _is_relevant(self, title: str, summary: str, keywords: List[str]) -> bool:
-        """Prüft ob News relevant ist basierend auf Keywords"""
+        """Prüft ob News relevant ist: Thema des Katalogs UND Feed-Keywords."""
+        # Zuerst das Thema. Bis 11.12.2026 galt eine Meldung aus einem Feed
+        # ohne Keywords immer als relevant: die oeffentliche Schnittstelle
+        # lieferte "Nord-Stream-Prozess, Tag 14" und "Elektronische
+        # Aufenthaltsueberwachung" als Rechts-News fuer Websitebetreiber.
+        if not betrifft_webseitenrecht(title, summary):
+            return False
         if not keywords:
             return True
         
@@ -365,11 +388,13 @@ class NewsService:
         """Klassifiziert News-Typ und Severity"""
         text = f"{title} {summary}".lower()
         
-        # Critical indicators
-        critical_words = ['bußgeld', 'strafe', 'verstoß', 'abmahnung', 'klage', 'urteil']
-        if any(word in text for word in critical_words):
-            return ('critical', 'critical')
-        
+        # Keine Stufe "critical" mehr. Bis 11.12.2026 machte das Wort "Urteil"
+        # oder "Strafe" im Text eine Meldung zu einer kritischen: ein
+        # Strafprozessbericht stand als kritische Rechtsmeldung in der
+        # Schnittstelle. Ob eine Meldung fuer einen Betrieb dringlich ist,
+        # laesst sich aus Stichwoertern nicht ablesen; das waere eine
+        # rechtliche Gewichtung ohne Pruefung. Die Presseschau ordnet nur noch
+        # nach Art (Aenderung, Hinweis, Meldung), nie nach Schwere.
         # Update indicators
         update_words = ['änderung', 'update', 'neu', 'anpassung', 'reform']
         if any(word in text for word in update_words):
@@ -443,15 +468,15 @@ class NewsService:
                         news_type, severity, keywords, is_featured
                     FROM legal_news
                     WHERE is_active = TRUE
+                      AND (title || ' ' || COALESCE(summary, '')) ~* $1
                 """
                 
-                params = []
-                param_count = 1
-                
-                if severity:
-                    query += f" AND severity = ${param_count}"
-                    params.append(severity)
-                    param_count += 1
+                # Themenfilter auch beim Lesen: der Altbestand wurde ohne ihn
+                # gespeichert. Die Stufe wird nicht mehr ausgeliefert (siehe
+                # _classify_news); der Parameter `severity` bleibt fuer
+                # bestehende Aufrufer annehmbar, filtert aber nichts mehr.
+                params = [THEMEN_MUSTER]
+                param_count = 2
                 
                 query += " ORDER BY is_featured DESC, published_date DESC"
                 query += f" LIMIT ${param_count} OFFSET ${param_count + 1}"
@@ -462,8 +487,8 @@ class NewsService:
                 return [
                     {
                         "id": str(row['id']),
-                        "type": row['news_type'],
-                        "severity": row['severity'],
+                        "type": "info" if row['news_type'] == 'critical' else row['news_type'],
+                        "severity": "info",
                         "title": row['title'],
                         "summary": row['summary'],
                         "date": row['published_date'].isoformat(),

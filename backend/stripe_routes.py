@@ -730,14 +730,50 @@ async def _hat_early_access_platz(email: str) -> bool:
 
 @router.get("/plans")
 async def get_plans():
+    # Diese Liste ist die eine Quelle fuer Preis UND Leistungszeilen der
+    # Tarifkarten im Dashboard (/subscription, /register). Bis 11.12.2026 trug
+    # /subscription eine eigene Liste: 19 und 49 EUR statt 29 und 59, dazu
+    # "SLA Garantie", "Dedicated Account Manager" und "Unbegrenzte KI-Fixes"
+    # (das KI-Budget je Konto ist gedeckelt). Wer hier eine Zeile ergaenzt,
+    # sagt eine Leistung zu: nur schreiben, was das Produkt heute tut, und als
+    # Messung oder Vorlage, nie als Zustand ("konform", "rechtssicher").
+    # `listed: False` heisst: buchbar ueber einen alten Link, aber nicht mehr
+    # in der Tarifauswahl gezeigt (Preisrunde 01.12.2026: Start, Pro, Agentur).
     return {
         "plans": [
-            {"id": "free", "name": "Free", "price_monthly": 0, "price_yearly": 0, "websites_max": 1, "fixes_limit": 1},
+            {"id": "free", "name": "Free", "price_monthly": 0, "price_yearly": 0, "websites_max": 1, "fixes_limit": 1,
+             "listed": False},
+            {"id": "single", "name": "Start", "price_monthly": 29, "price_yearly": 0, "websites_max": 1,
+             "listed": True, "price_unit": "je Säule und Monat",
+             "description": "Eine Säule nach Wahl für eine Website",
+             "features": [
+                 "Eine Säule nach Wahl: Cookie-Banner, Barrierefreiheit, Rechtstexte oder Monitoring",
+                 "1 Website",
+                 "Weitere Säulen einzeln zubuchbar",
+             ],
+             "price_id_monthly": STRIPE_PRICES.get("single_monthly")},
             {"id": "monitor", "name": "Monitoring", "price_monthly": 39, "price_yearly": 390, "websites_max": 10, "fixes_limit": 0,
+             "listed": False,
              "price_id_monthly": STRIPE_PRICES.get("monitor_monthly"), "price_id_yearly": STRIPE_PRICES.get("monitor_yearly")},
             {"id": "pro", "name": "Pro", "price_monthly": 59, "price_yearly": 590, "websites_max": 1, "fixes_limit": 999999,
+             "listed": True, "price_unit": "im Monat",
+             "description": "Alle vier Säulen für eine Website",
+             "features": [
+                 "Alle vier Säulen: Cookie-Banner, Barrierefreiheit, Rechtstexte, Monitoring",
+                 "1 Website",
+                 "Änderungsvorschläge und Reparaturen zur Laufzeit",
+                 "Rechtstext-Vorlagen, KI-gestützt, keine Rechtsberatung",
+                 "Prüfbericht als PDF",
+             ],
              "price_id_monthly": STRIPE_PRICES.get("pro_monthly"), "price_id_yearly": STRIPE_PRICES.get("pro_yearly")},
-            {"id": "agency", "name": "Agency", "price_monthly": 299, "price_yearly": 2990, "websites_max": 25, "fixes_limit": 999999,
+            {"id": "agency", "name": "Agentur", "price_monthly": 299, "price_yearly": 2990, "websites_max": 25, "fixes_limit": 999999,
+             "listed": True, "price_unit": "im Monat",
+             "description": "Für Agenturen mit mehreren Kundenwebsites",
+             "features": [
+                 "Umfang wie Pro",
+                 "Bis zu 25 Websites",
+                 "Übersicht über alle Websites in einem Konto",
+             ],
              "price_id_monthly": STRIPE_PRICES.get("agency_monthly"), "price_id_yearly": STRIPE_PRICES.get("agency_yearly")},
         ]
     }

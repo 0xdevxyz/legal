@@ -30,8 +30,11 @@ const EINZELSAEULE_JE_MODUL = 29;
 const TARIFE = [
     { id: 'free', name: 'Free', price: '0 €', hint: '1 Fix' },
     // Preisrunde 01.12.2026 (Variante A): Start 29 je Saeule, Pro 59, Agentur 299.
-    // Monitoring steht nicht mehr in der Preistabelle, bleibt hier aber
-    // buchbar, damit ?plan=monitor nicht in einen fremden Tarif faellt.
+    // Monitoring steht nicht mehr in der Preistabelle. Es bleibt buchbar,
+    // damit ?plan=monitor nicht in einen fremden Tarif faellt, wird aber seit
+    // 11.12.2026 nur noch gezeigt, wenn der Link es ausdruecklich verlangt:
+    // eine Tarifauswahl mit vier Tarifen neben einer Preistabelle mit dreien
+    // ist ein Widerspruch im Angebot.
     { id: 'single', name: 'Start', price: '29 €/Monat', hint: 'je Säule' },
     { id: 'pro', name: 'Pro', price: '59 €/Monat', hint: '1 Domain', popular: true },
     { id: 'agency', name: 'Agentur', price: '299 €/Monat', hint: '25 Projekte' },
@@ -296,7 +299,7 @@ function RegisterForm() {
                     <fieldset className="lg-set lg-in" style={{ ['--d' as any]: '.58s' }}>
                         <legend>Tarif</legend>
                         <div className="lg-tarife">
-                            {TARIFE.map((p) => (
+                            {TARIFE.filter(p => p.id !== 'monitor' || initialPlan === 'monitor').map((p) => (
                                 <button
                                     key={p.id}
                                     type="button"
@@ -304,7 +307,7 @@ function RegisterForm() {
                                     aria-pressed={plan === p.id}
                                     className={`lg-tarif${plan === p.id ? ' is-on' : ''}`}
                                 >
-                                    {p.popular && <span className="lg-badge">Beliebt</span>}
+                                    {p.popular && <span className="lg-badge">Empfohlen</span>}
                                     <span className="lg-tarif-n">{p.name}</span>
                                     <span className="lg-tarif-p">{p.price}</span>
                                     <span className="lg-tarif-h">{p.hint}</span>

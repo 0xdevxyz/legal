@@ -21,60 +21,27 @@ const MODULE_META: Record<string, { label: string; icon: React.ElementType }> = 
   monitoring:    { label: 'Monitoring',        icon: BarChart3 },
 };
 
-const PLANS = [
-  {
-    id: 'single',
-    name: 'Einzelne Säule',
-    price: 19,
-    period: 'Monat',
-    description: 'Eine Compliance-Säule für Ihre Website',
-    icon: Shield,
-    color: 'blue',
-    features: [
-      '1 Compliance-Modul nach Wahl',
-      'Unbegrenzte Scans',
-      'KI-gestützte Fixes',
-      'PDF-Export',
-      'E-Mail Support',
-    ],
-  },
-  {
-    id: 'pro',
-    name: 'Pro-Paket',
-    price: 49,
-    period: 'Monat',
-    description: 'Alle 4 Säulen für vollständige Compliance',
-    icon: Zap,
-    color: 'orange',
-    highlight: true,
-    features: [
-      'Alle 4 Compliance-Module',
-      'Unbegrenzte KI-Fixes',
-      'Schritt-für-Schritt Anleitungen',
-      'Score-Verlauf & Reports',
-      'KI-Rechtstexte mit Auto-Update',
-      'PDF/Excel Export',
-      'Prioritäts-Support',
-    ],
-  },
-  {
-    id: 'agency',
-    name: 'Agentur',
-    price: 299,
-    period: 'Monat',
-    description: 'Für Agenturen mit mehreren Websites',
-    icon: Building2,
-    color: 'purple',
-    features: [
-      'Alle Pro-Features',
-      'Bis zu 25 Websites',
-      'Agentur-Dashboard',
-      'White-Label Option',
-      'Dedicated Account Manager',
-      'SLA Garantie',
-    ],
-  },
-];
+// Preise und Leistungszeilen der Tarifkarten kommen aus GET /api/stripe/plans,
+// derselben Quelle, aus der der Checkout bucht. Bis 11.12.2026 stand hier eine
+// eigene Liste mit veralteten Preisen und mit Zusagen, die niemand liefert
+// (Einzelheiten in backend/tests/test_kaufseite_dashboard.py). Hier steht
+// deshalb nur noch, was reine Darstellung ist: kein Betrag und keine
+// Leistungszusage in dieser Datei, der genannte Test haelt das fest.
+const PLAN_OPTIK: Record<string, { icon: React.ElementType; color: string; highlight?: boolean }> = {
+  single: { icon: Shield, color: 'blue' },
+  pro:    { icon: Zap, color: 'orange', highlight: true },
+  agency: { icon: Building2, color: 'purple' },
+};
+
+interface Tarif {
+  id: string;
+  name: string;
+  price_monthly: number;
+  price_unit?: string;
+  description?: string;
+  features?: string[];
+  listed?: boolean;
+}
 
 interface SubStatus {
   has_subscription: boolean;
@@ -103,6 +70,8 @@ export default function SubscriptionPage() {
   const [portalLoading, setPortalLoading] = useState(false);
   const [upgradeLoading, setUpgradeLoading] = useState<string | null>(null);
   const [showPlans, setShowPlans] = useState(false);
+  const [tarife, setTarife] = useState<Tarif[] | null>(null);
+  const [tarifeFehler, setTarifeFehler] = useState(false);
   const [activationSuccess, setActivationSuccess] = useState(false);
   const [activatedPlanName, setActivatedPlanName] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -126,6 +95,19 @@ export default function SubscriptionPage() {
   useEffect(() => {
     loadSubscriptionStatus();
   }, [loadSubscriptionStatus]);
+
+  useEffect(() => {
+    let abgebrochen = false;
+    apiClient.get('/api/stripe/plans')
+      .then(res => {
+        if (abgebrochen) return;
+        const liste: Tarif[] = (res.data?.plans || []).filter((t: Tarif) => t.listed && PLAN_OPTIK[t.id]);
+        setTarife(liste);
+        setTarifeFehler(liste.length === 0);
+      })
+      .catch(() => { if (!abgebrochen) setTarifeFehler(true); });
+    return () => { abgebrochen = true; };
+  }, []);
 
   const handleVerifyCheckout = useCallback(async (sessionId: string, attempt = 1) => {
     setVerifying(true);
@@ -403,8 +385,15 @@ export default function SubscriptionPage() {
               )}
             </div>
 
+            {tarifeFehler && (
+              <p role="alert" className="text-sm dark:text-zinc-300 text-gray-700">
+                Die Tarife konnten gerade nicht geladen werden. Bitte laden Sie die Seite neu.
+              </p>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {PLANS.map(plan => {
+              {(tarife ?? []).map(tarif => {
+                const plan = { ...tarif, ...PLAN_OPTIK[tarif.id] };
                 const isCurrentPlan = currentPlanType === plan.id;
                 const isDowngrade = (PLAN_RANK[plan.id] ?? 0) < (PLAN_RANK[currentPlanType] ?? 0);
                 const Icon = plan.icon;
@@ -415,7 +404,7 @@ export default function SubscriptionPage() {
                     {plan.highlight && !isDowngrade && (
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                         <span className="bg-[var(--lime-fill)] text-gray-900 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
-                          <Star className="w-3 h-3" /> Beliebteste
+                          <Star className="w-3 h-3" /> Empfohlen
                         </span>
                       </div>
                     )}
@@ -430,12 +419,12 @@ export default function SubscriptionPage() {
                     </div>
 
                     <div className="mb-5">
-                      <span className="text-3xl font-bold dark:text-white text-gray-900">{plan.price}€</span>
-                      <span className="dark:text-zinc-400 text-gray-600 text-sm">/{plan.period}</span>
+                      <span className="text-3xl font-bold dark:text-white text-gray-900">{plan.price_monthly} €</span>
+                      <span className="dark:text-zinc-400 text-gray-600 text-sm"> {plan.price_unit ?? 'im Monat'}</span>
                     </div>
 
                     <ul className="space-y-2 mb-6 flex-1">
-                      {plan.features.map(f => (
+                      {(plan.features ?? []).map(f => (
                         <li key={f} className="flex items-start gap-2 text-sm dark:text-zinc-300 text-gray-700">
                           <CheckCircle className="w-4 h-4 text-green-400 shrink-0 mt-0.5" />
                           {f}

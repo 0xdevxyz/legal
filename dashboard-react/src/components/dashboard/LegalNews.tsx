@@ -144,6 +144,18 @@ export const LegalNews: React.FC = () => {
     }
   };
 
+  // Alle auf einmal quittieren (seit 11.12.2026). Vorher gab es nur den
+  // Einzelklick, bei fuenf sichtbaren von mehreren hundert Eintraegen.
+  const markAllNotificationsRead = async () => {
+    try {
+      await httpApiClient.post('/api/notifications/read-all');
+      setUnreadNotifications([]);
+      setUnreadCount(0);
+    } catch {
+      // still: beim naechsten Laden stehen sie wieder da
+    }
+  };
+
   const triggerRescan = (update: LegalUpdate, focusCategory?: RescanContext['focus_category']) => {
     setPendingRescanContext({
       legal_update_id: update.id,
@@ -475,6 +487,13 @@ export const LegalNews: React.FC = () => {
               <span className="ml-auto bg-[#F59A08] text-zinc-950 text-xs px-2 py-0.5 rounded-full font-bold">
                 {unreadCount} ungelesen
               </span>
+              <button
+                type="button"
+                onClick={markAllNotificationsRead}
+                className="text-xs font-semibold underline underline-offset-2 dark:text-zinc-300 text-gray-700 hover:opacity-80"
+              >
+                Alle als gelesen markieren
+              </button>
             </div>
             <ul className="divide-y dark:divide-zinc-800/50 divide-gray-200">
               {unreadNotifications.map((n) => (
