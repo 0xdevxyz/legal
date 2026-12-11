@@ -178,7 +178,7 @@ export const ComplianceGauge: React.FC<ComplianceGaugeProps> = ({ userName, scor
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className="flex-1 text-xs font-medium py-1.5 px-2 rounded-lg transition-all duration-200"
+            className="flex-auto min-w-0 whitespace-nowrap text-[11px] font-medium py-1.5 px-1 rounded-lg transition-all duration-200"
             style={
               activeTab === tab.key
                 ? { background: 'rgba(249,115,22,0.15)', color: '#f97316', border: '1px solid rgba(249,115,22,0.3)' }
@@ -192,7 +192,9 @@ export const ComplianceGauge: React.FC<ComplianceGaugeProps> = ({ userName, scor
 
       {/* Gauge SVG */}
       <div className="flex flex-col items-center">
-        <div className="relative overflow-hidden" style={{ height: '125px' }}>
+        {/* Hoehe 134: die Skalenwerte 0 und 100 stehen bei y=126. Bei 125 px
+            wurden sie unten abgeschnitten. */}
+        <div className="relative overflow-hidden" style={{ height: '134px' }}>
           <svg
             width="220"
             height="145"

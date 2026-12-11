@@ -168,6 +168,10 @@ function ProjectsCard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState<string | number | null>(null);
+  // Entfernen in zwei Schritten: der erste Klick fragt nach, erst der zweite
+  // loescht. Vorher loeschte ein einzelner Klick auf ein unbeschriftetes
+  // Symbol sofort und ohne Rueckfrage.
+  const [confirmId, setConfirmId] = useState<string | number | null>(null);
   const [checkoutPlan, setCheckoutPlan] = useState<string | null>(null);
 
   const PLAN_LIMIT = 25;
@@ -223,6 +227,7 @@ function ProjectsCard() {
     setError('');
     try {
       await deleteTrackedWebsite(id);
+      setConfirmId(null);
       await refresh();
     } catch (err: any) {
       setError(err?.message ?? 'Projekt konnte nicht gelöscht werden.');
@@ -374,14 +379,34 @@ function ProjectsCard() {
                   <Sparkles className="w-3.5 h-3.5" />
                   Ranken &amp; optimieren
                 </button>
-                <button
-                  onClick={() => handleDelete(site.id)}
-                  disabled={deletingId === site.id}
-                  aria-label={`${label} entfernen`}
-                  className="p-2 rounded-lg dark:text-zinc-500 text-gray-600 dark:text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0 disabled:opacity-50"
-                >
-                  {deletingId === site.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                </button>
+                {confirmId === site.id ? (
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => handleDelete(site.id)}
+                      disabled={deletingId === site.id}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+                    >
+                      {deletingId === site.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      Wirklich entfernen
+                    </button>
+                    <button
+                      onClick={() => setConfirmId(null)}
+                      disabled={deletingId === site.id}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg border dark:border-zinc-700 border-gray-300 dark:text-zinc-300 text-gray-700 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                    >
+                      Abbrechen
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => { setError(''); setConfirmId(site.id); }}
+                    aria-label={`${label} entfernen`}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border dark:border-zinc-700 border-gray-300 dark:text-zinc-300 text-gray-700 hover:text-red-600 hover:border-red-400 hover:bg-red-500/10 transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Entfernen</span>
+                  </button>
+                )}
               </li>
             );
           })}

@@ -157,6 +157,9 @@ class ScreenshotService:
             src = await img.get_attribute('src')
             title = await img.get_attribute('title')
             aria_label = await img.get_attribute('aria-label')
+            rolle = (await img.get_attribute('role') or '').strip().lower()
+            aria_hidden = (await img.get_attribute('aria-hidden') or '').strip().lower()
+            aria_labelledby = await img.get_attribute('aria-labelledby')
             
             if not src:
                 return None
@@ -221,7 +224,16 @@ class ScreenshotService:
                 'width': int(width),
                 'height': int(height),
                 'is_visible': is_visible,
-                'is_decorative': self._is_likely_decorative(src, width, height)
+                'is_decorative': self._is_likely_decorative(src, width, height),
+                # alt="" ist die von WCAG 1.1.1 (Technik H67) vorgesehene
+                # Kennzeichnung eines dekorativen Bildes. `alt is None` heisst:
+                # das Attribut fehlt ganz, nur das ist ein Mangel.
+                'als_dekorativ_markiert': (
+                    (alt is not None and alt.strip() == '')
+                    or rolle in ('presentation', 'none')
+                    or aria_hidden == 'true'
+                ),
+                'has_aria_labelledby': bool(aria_labelledby),
             }
             
         except Exception as e:

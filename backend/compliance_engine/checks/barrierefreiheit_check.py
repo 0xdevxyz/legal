@@ -959,6 +959,27 @@ async def _check_alt_texts(soup: BeautifulSoup) -> List[BarrierefreiheitIssue]:
     return issues
 
 
+def _bild_braucht_alt_text(img_data: Dict[str, Any]) -> bool:
+    """True, wenn ein im Browser erfasstes Bild als Mangel zu melden ist.
+
+    Kein Mangel ist ein Bild, das der Betreiber ausdruecklich als dekorativ
+    gekennzeichnet hat (alt="", role="presentation"/"none", aria-hidden) oder
+    das seinen Namen ueber aria-label/aria-labelledby traegt. Gemessen am
+    11.12.2026 auf loqal.io: drei Vorschaubilder mit alt="" in Artikelkarten
+    zaehlten als drei kritische Verstoesse, die Saeule stand dadurch auf 0,
+    und ein Kunde konnte den Befund nur loswerden, indem er dekorative Bilder
+    faelschlich beschriftet. Der DOM-Pfad weiter oben zog die Linie schon
+    richtig, der Browser-Pfad nicht.
+    """
+    if img_data.get('has_alt'):
+        return False
+    if img_data.get('is_decorative') or img_data.get('als_dekorativ_markiert'):
+        return False
+    if img_data.get('has_aria_label') or img_data.get('has_aria_labelledby'):
+        return False
+    return True
+
+
 async def _check_alt_texts_enhanced(url: str, soup: BeautifulSoup, session=None) -> List[BarrierefreiheitIssue]:
     """
     Erweiterte Alt-Text-Prüfung mit Screenshots und AI-Vorschlägen
@@ -1037,7 +1058,7 @@ async def _check_alt_texts_enhanced(url: str, soup: BeautifulSoup, session=None)
 
     # Erstelle Issues für jedes Bild ohne Alt-Text
     for img_data in screenshot_data:
-        if not img_data.get('has_alt') and not img_data.get('is_decorative'):
+        if _bild_braucht_alt_text(img_data):
             # Bild hat keinen Alt-Text und ist nicht dekorativ
             
             src = img_data.get('src', '')

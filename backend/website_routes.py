@@ -519,10 +519,13 @@ async def delete_website(website_id: str, user=Depends(get_current_user)):
                     )
                 """, user_id)
 
-            # Update user_limits.websites_count
+            # Zaehler aus dem Bestand setzen statt herunterzuzaehlen: am
+            # 11.12.2026 stand er bei einem Agenturkonto auf 14 bei 17 Seiten.
             await conn.execute("""
                 UPDATE user_limits
-                SET websites_count = websites_count - 1
+                SET websites_count = (
+                    SELECT count(*) FROM tracked_websites WHERE user_id = $1
+                )
                 WHERE user_id = $1
             """, user_id)
 
