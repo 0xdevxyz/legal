@@ -127,11 +127,14 @@ export const authConfig: NextAuthConfig = {
 
         // Explizite Overrides aus update(...) anwenden (z. B. optimistisches
         // onboarding_completed-Flag), nachdem die frischen Backend-Werte gesetzt sind.
+        // Nur diese Felder: der Aufruf kommt aus dem Browser. Mit
+        // Object.assign haette update({ plan_type: 'agency' }) den Tarif in
+        // der Sitzung gesetzt.
         if (session) {
-          Object.assign(token, session);
-          if ((session as any).accessTokenExpiresAt) {
-            token.accessTokenExpiresAt = (session as any).accessTokenExpiresAt;
-          }
+          const s = session as any;
+          if (typeof s.onboarding_completed === "boolean") token.onboarding_completed = s.onboarding_completed;
+          if (typeof s.accessToken === "string" && s.accessToken) token.accessToken = s.accessToken;
+          if (typeof s.accessTokenExpiresAt === "number") token.accessTokenExpiresAt = s.accessTokenExpiresAt;
         }
         token.error = undefined;
         return token;

@@ -21,7 +21,6 @@ import {
   Shield,
   Sun,
   Moon,
-  Bell,
   LogOut,
   Menu,
   X,
@@ -89,7 +88,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Verwalten',
     items: [
-      { label: 'Dokumente', icon: FileText, href: '/docs/cms' },
+      { label: 'Einbindung', icon: FileText, href: '/docs/cms' },
       { label: 'Agentur', icon: Building2, href: '/agency', requiresAgency: true },
       // Portfolioweite Barrierefreiheit. Steht bewusst als eigener Punkt und
       // nicht in der Agentur-Uebersicht versteckt: es ist die Arbeit, fuer die
@@ -243,14 +242,16 @@ export const Sidebar: React.FC = () => {
             <SiteSwitcher />
           </div>
 
-          {/* Notifications */}
+          {/* Einstellungen. Hiess "Benachrichtigungen" mit Glocke, oeffnete aber
+              die Einstellungen (12.12.2026). Die Zahl ungelesener Meldungen
+              bleibt als Marke am Eintrag. */}
           <button
-            onClick={() => router.push('/settings?tab=notifications')}
+            onClick={() => router.push('/settings')}
             className="rail-item"
-            aria-label={`Benachrichtigungen${unreadCount > 0 ? ` (${unreadCount} ungelesen)` : ''}`}
+            aria-label={`Einstellungen${unreadCount > 0 ? ` (${unreadCount} ungelesene Benachrichtigungen)` : ''}`}
           >
-            <Bell className="rail-icon" />
-            <span className="rail-label">Benachrichtigungen</span>
+            <Settings className="rail-icon" />
+            <span className="rail-label">Einstellungen</span>
             {unreadCount > 0 && (
               <span
                 className="rail-badge"

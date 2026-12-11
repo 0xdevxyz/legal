@@ -172,7 +172,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     if (isAuthReady && isAuthenticated && session?.accessToken && !hasSyncedPlan) {
       setHasSyncedPlan(true);
-      update();
+      // Mit Argument: next-auth sendet nur dann einen POST mit trigger
+      // "update". Ein nacktes update() ist ein GET und liest das alte Token,
+      // session-info wurde so nie gefragt (Konto 42, 12.12.2026: Pro gekauft,
+      // Cookie-Seite blieb gesperrt).
+      update({});
     }
   }, [isAuthReady, isAuthenticated, session?.accessToken, hasSyncedPlan, update]);
 
@@ -243,7 +247,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const refreshUser = async () => {
-    await update();
+    await update({});
   };
 
   return (

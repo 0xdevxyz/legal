@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
+import Einbindungscode from '@/components/docs/Einbindungscode';
 
 export const metadata: Metadata = {
-  title: 'CMS Integration Guides | Complyo',
+  title: 'Einbindung | Complyo',
 };
 
 export default function CmsIntegrationPage() {
-  const htmlSnippet = `<script src="https://api.complyo.de/api/widgets/cookie-compliance.js" data-site-id="IHRE-SITE-ID"></script>`;
   const phpSnippet = `wp_enqueue_script('complyo', 'https://api.complyo.de/api/widgets/cookie-compliance.js', [], null, true);`;
 
   return (
@@ -13,13 +13,31 @@ export default function CmsIntegrationPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="mb-12">
-          <h1 className="text-4xl font-bold dark:text-white text-gray-900 mb-4">CMS Integration Guides</h1>
+          <h1 className="text-4xl font-bold dark:text-white text-gray-900 mb-4">Einbindung</h1>
           <p className="dark:text-zinc-400 text-gray-600 text-lg">
-            Binden Sie das Complyo Cookie-Banner in Ihr CMS ein. Wählen Sie unten Ihre Plattform.
+            Binden Sie das complyo Cookie-Banner in Ihre Website ein: als Code in einer HTML-Seite oder über Ihr CMS.
           </p>
         </div>
 
         <div className="space-y-10">
+          {/* HTML-Seite ohne CMS */}
+          <section className="dark:bg-zinc-900 bg-white border dark:border-zinc-800 border-gray-200 rounded-2xl p-6">
+            <h2 className="text-2xl font-bold dark:text-white text-gray-900 mb-3">HTML-Seite (ohne CMS)</h2>
+            <ol className="list-decimal pl-5 space-y-1 dark:text-zinc-400 text-gray-600 mb-1">
+              <li>Kopieren Sie den Code unten.</li>
+              <li>
+                Fügen Sie ihn in jeder Seite direkt nach dem öffnenden{' '}
+                <code className="dark:text-green-400 text-gray-800 dark:bg-zinc-800 bg-gray-100 px-1 rounded">&lt;head&gt;</code> ein,
+                vor allen anderen Skripten. Nur so kann der Blocker Tracker anhalten, bis eine Einwilligung vorliegt.
+              </li>
+              <li>Laden Sie die Dateien auf Ihren Server und öffnen Sie die Seite in einem privaten Fenster: das Banner erscheint.</li>
+            </ol>
+            <Einbindungscode />
+            <p className="dark:text-zinc-400 text-gray-600 text-sm">
+              Nutzen Sie eine gemeinsame Kopfdatei (Include, Template), genügt der Einbau an dieser einen Stelle.
+            </p>
+          </section>
+
           {/* WordPress */}
           <section className="dark:bg-zinc-900 bg-white border dark:border-zinc-800 border-gray-200 rounded-2xl p-6">
             <h2 className="text-2xl font-bold dark:text-white text-gray-900 mb-3">WordPress</h2>
@@ -39,14 +57,10 @@ export default function CmsIntegrationPage() {
             </p>
 
             <p className="dark:text-zinc-500 text-gray-500 text-sm mt-4 mb-1">HTML (im Theme-Header):</p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{htmlSnippet}</code>
-            </pre>
+            <Einbindungscode />
 
             <p className="dark:text-zinc-500 text-gray-500 text-sm mt-4 mb-1">PHP (functions.php):</p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{phpSnippet}</code>
-            </pre>
+            <Einbindungscode code={phpSnippet} />
           </section>
 
           {/* Joomla */}
@@ -63,9 +77,7 @@ export default function CmsIntegrationPage() {
               <code className="text-green-400 dark:bg-zinc-800 bg-gray-100 px-1 rounded">index.php</code> Ihres Templates direkt nach dem öffnenden{' '}
               <code className="text-green-400 dark:bg-zinc-800 bg-gray-100 px-1 rounded">&lt;head&gt;</code> ein.
             </p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{htmlSnippet}</code>
-            </pre>
+            <Einbindungscode />
           </section>
 
           {/* Shopify */}
@@ -77,9 +89,7 @@ export default function CmsIntegrationPage() {
               <code className="text-green-400 dark:bg-zinc-800 bg-gray-100 px-1 rounded">&lt;/body&gt;</code>-Tag in{' '}
               <code className="text-green-400 dark:bg-zinc-800 bg-gray-100 px-1 rounded">theme.liquid</code> ein.
             </p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{htmlSnippet}</code>
-            </pre>
+            <Einbindungscode />
           </section>
 
           {/* Wix */}
@@ -90,9 +100,7 @@ export default function CmsIntegrationPage() {
               <strong className="dark:text-white text-gray-900">Settings → Custom Code → Head</strong> und fügen Sie
               das Script-Tag dort ein. Wix lädt es automatisch auf jeder Seite.
             </p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{htmlSnippet}</code>
-            </pre>
+            <Einbindungscode />
           </section>
 
           {/* Squarespace */}
@@ -103,14 +111,12 @@ export default function CmsIntegrationPage() {
               <strong className="dark:text-white text-gray-900">Settings → Advanced → Code Injection → Header</strong>{' '}
               und fügen Sie das Snippet ein. Es wird seitenübergreifend geladen.
             </p>
-            <pre className="dark:bg-zinc-800 bg-gray-100 rounded-lg p-4 text-sm text-green-400 overflow-x-auto my-3">
-              <code>{htmlSnippet}</code>
-            </pre>
+            <Einbindungscode />
           </section>
         </div>
 
         <div className="mt-12 pt-6 border-t dark:border-zinc-800 border-gray-200 text-center dark:text-zinc-500 text-gray-500 text-sm">
-          <a href="/dashboard" className="text-blue-400 hover:text-blue-300">
+          <a href="/" className="text-blue-400 hover:text-blue-300">
             ← Zurück zum Dashboard
           </a>
         </div>

@@ -118,7 +118,9 @@ export default function SubscriptionPage() {
         const planKey = res.data.plan ?? 'pro';
         setActivatedPlanName(PLAN_LABELS[planKey] ?? planKey);
         setActivationSuccess(true);
-        await updateSession();
+        // {} erzwingt den POST mit trigger "update" (siehe AuthContext): nur der
+        // holt Tarif und Module frisch aus dem Backend in die Sitzung.
+        await updateSession({});
         // Nach bestaetigter Zahlung direkt zur Einrichtung (11.12.2026): Die
         // erste Kaeuferin blieb auf dieser Seite stehen, der einzige Weg weiter
         // war ein kleiner Link ganz unten, und sie hat nie eine Website

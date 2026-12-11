@@ -295,7 +295,7 @@ function NeuerVorschlag({ d, busy, onEntscheiden }: {
 
 
 export default function AccessibilityWorklist() {
-  const { activeSite } = useActiveSite();
+  const { activeSite, sites, isLoading: sitesLaden } = useActiveSite();
   const siteId = activeSite ? generateSiteId(activeSite.url) : '';
 
   const [data, setData] = useState<Worklist>(EMPTY);
@@ -444,9 +444,17 @@ export default function AccessibilityWorklist() {
   );
 
   if (!activeSite) {
+    // Ein Konto ohne Website hat nichts auszuwaehlen: dann den Weg nennen,
+    // statt eine Auswahl zu verlangen, die es nicht gibt (12.12.2026).
     return (
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-300 flex items-center gap-2">
-        <Info className="w-4 h-4" /> Bitte zuerst eine Website auswählen.
+      <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm text-amber-800 dark:text-amber-300 flex items-center gap-2 flex-wrap">
+        <Info className="w-4 h-4" />
+        {sitesLaden ? 'Websites werden geladen …' : sites.length === 0 ? (
+          <>
+            In Ihrem Konto ist noch keine Website angelegt.
+            <a href="/" className="underline font-semibold">Website auf dem Dashboard prüfen</a>
+          </>
+        ) : 'Bitte zuerst oben eine Website auswählen.'}
       </div>
     );
   }
