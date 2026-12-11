@@ -11,5 +11,5 @@
  * backend/tests/test_vertragsstand.py vergleicht beide. Die Landing hat ihre
  * eigene Kopie in landing-react/src/lib/vertragsstand.ts (eigenes Paket).
  */
-export const AGB_VERSION = '2026-09-01';
+export const AGB_VERSION = '2026-10-01';
 export const AVV_VERSION = '2026-09-10';

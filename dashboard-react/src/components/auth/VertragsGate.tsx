@@ -60,6 +60,11 @@ export default function VertragsGate({ children }: { children: React.ReactNode }
   });
 
   const fehlt = data?.agb_fehlt === true || data?.avv_fehlt === true;
+  // Der AVV liegt vor, nur die AGB-Fassung ist eine aeltere (11.12.2026: die
+  // Kennung wurde auf den Stand des veroeffentlichten Textes gezogen). Der
+  // Satz "Ihr Konto besteht schon laenger" waere fuer ein Konto von gestern
+  // falsch, deshalb ein eigener Wortlaut.
+  const nurAgbFassung = data?.avv_fehlt === false && data?.agb_fehlt === true;
   // Zeigt das Dashboard eine andere Fassung als der Server, wuerde die Annahme
   // mit 400 abgewiesen. Dann lieber gleich sagen, was los ist.
   const fassungPasst =
@@ -107,10 +112,21 @@ export default function VertragsGate({ children }: { children: React.ReactNode }
               Bevor es weitergeht: Ihre Zustimmung zu AGB und Auftragsverarbeitungsvertrag
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-3 text-sm leading-relaxed text-gray-600 dark:text-zinc-400">
-              Seit dem 10. September 2026 schließt complyo mit jedem Kunden einen
-              Auftragsverarbeitungsvertrag. Ihr Konto besteht schon länger, deshalb holen
-              wir Ihre Zustimmung jetzt nach. Ohne sie darf complyo die Daten der Besucher
-              Ihrer Website nicht verarbeiten. Es gelten die{' '}
+              {nurAgbFassung ? (
+                <>
+                  Für Ihr Konto ist noch nicht die aktuelle Fassung unserer AGB
+                  hinterlegt. Bitte bestätigen Sie die aktuellen Fassungen einmal,
+                  danach geht es wie gewohnt weiter.{' '}
+                </>
+              ) : (
+                <>
+                  Seit dem 10. September 2026 schließt complyo mit jedem Kunden einen
+                  Auftragsverarbeitungsvertrag. Ihr Konto besteht schon länger, deshalb holen
+                  wir Ihre Zustimmung jetzt nach. Ohne sie darf complyo die Daten der Besucher
+                  Ihrer Website nicht verarbeiten.{' '}
+                </>
+              )}
+              Es gelten die{' '}
               <a href="https://complyo.de/agb" target="_blank" rel="noopener noreferrer"
                  className="underline text-blue-700 dark:text-blue-400">
                 AGB

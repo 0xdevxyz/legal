@@ -5,5 +5,5 @@
  * hat. Steht die Fassung an zwei Stellen, wird eine davon vergessen — und ein
  * Nachweis auf eine Fassung, die nie angezeigt wurde, ist keiner.
  */
-export const AGB_VERSION = '2026-09-01';
+export const AGB_VERSION = '2026-10-01';
 export const AVV_VERSION = '2026-09-10';

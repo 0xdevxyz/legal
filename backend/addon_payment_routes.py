@@ -585,10 +585,20 @@ async def addon_webhook(request: Request):
 async def handle_addon_checkout_completed(session):
     """Handle successful add-on checkout"""
     
-    user_id = session['metadata']['user_id']
-    addon_key = session['metadata']['addon_key']
-    addon_name = session['metadata']['addon_name']
-    addon_type = session['metadata'].get('addon_type', 'monthly')
+    # Stripe stellt `checkout.session.completed` an BEIDE Endpunkte zu, auch
+    # fuer den Kauf eines Haupttarifs. Der traegt kein `addon_key`. Bis zum
+    # 11.12.2026 stand hier ein blanker Zugriff: beim ersten echten Kauf
+    # antwortete dieser Endpunkt mit 500 (KeyError), Stripe wiederholte, und
+    # ein Endpunkt, der dauerhaft scheitert, wird von Stripe abgeschaltet.
+    # Den Haupttarif schaltet /api/stripe/webhook frei, hier ist nichts zu tun.
+    metadata = session.get('metadata') or {}
+    addon_key = metadata.get('addon_key')
+    user_id = metadata.get('user_id')
+    if not addon_key or not user_id:
+        logger.info("Checkout %s ist kein Add-on-Kauf, uebersprungen", session.get('id'))
+        return
+    addon_name = metadata.get('addon_name') or addon_key
+    addon_type = metadata.get('addon_type', 'monthly')
     
     logger.info(f"Add-on checkout completed: user={user_id}, addon={addon_key}")
     

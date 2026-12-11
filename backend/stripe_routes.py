@@ -815,36 +815,26 @@ async def handle_checkout_completed(session):
         raise
 
 async def handle_subscription_created(subscription):
-    """Handle subscription creation"""
-    try:
-        customer_id = subscription['customer']
-        subscription_id = subscription['id']
-        user_id = subscription['metadata'].get('user_id')
-        
-        if not user_id:
-            logger.warning("No user_id in subscription metadata")
-            return
-        
-        await _ensure_db()
-        
-        async with db_service.pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO subscriptions 
-                (user_id, stripe_customer_id, stripe_subscription_id, plan_type, status)
-                VALUES ($1, $2, $3, $4, $5)
-                ON CONFLICT (stripe_subscription_id) 
-                DO UPDATE SET
-                    status = EXCLUDED.status,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                user_id, customer_id, subscription_id, 'pro', 'active'
-            )
-            
-        logger.info(f"Subscription created for user {user_id}")
-        
-    except Exception as e:
-        logger.error(f"Error handling subscription created: {e}")
+    """
+    Abo angelegt. Bewusst ohne Schreibzugriff.
+
+    Dieses Ereignis kommt, BEVOR die Zahlung feststeht (Status `incomplete`,
+    etwa waehrend der 3-D-Secure-Freigabe). Bis zum 11.12.2026 versuchte der
+    Handler, hier schon eine Zeile `subscriptions` mit `pro`/`active`
+    anzulegen, und scheiterte nur an einem Typfehler (user_id als Text).
+    Haette er funktioniert, waere zweierlei falsch gewesen: ein Abo galte als
+    aktiv, bevor bezahlt ist, und `_apply_plan_activation` haette die Zeile
+    beim eigentlichen Kauf als "schon bekannt" gewertet und `user_limits`
+    nie auf den gekauften Tarif gestellt.
+
+    Die Freischaltung hat genau einen Weg: `checkout.session.completed`
+    (und `verify-checkout` als Rueckfall). Hier wird nur festgehalten.
+    """
+    metadata = subscription.get('metadata') or {}
+    logger.info(
+        "Abo %s angelegt (Status %s, Nutzer %s); Freischaltung folgt mit dem Checkout",
+        subscription.get('id'), subscription.get('status'), metadata.get('user_id'),
+    )
 
 async def handle_subscription_updated(subscription):
     """Handle subscription update"""

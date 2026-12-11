@@ -137,8 +137,19 @@ async def init_user_limits(user_id: int, plan_type: str):
                 logger.warning("Unbekannter Tarif %r bei Nutzer %s — nutze 'free'",
                                plan_type, user_id)
                 plan_type = 'free'
+            # Der gewuenschte Tarif ist ein WUNSCH, kein Kauf. Bis zum
+            # 11.12.2026 landete er ungeprueft in `user_limits`: wer sich ueber
+            # den Pro-Knopf registrierte und den Checkout abbrach, hatte ab da
+            # alle Module frei (`_module_zugang` liest genau diese Spalte). Bei
+            # der ersten Kaeuferin gemessen: ihr abgebrochenes Konto stand auf
+            # `pro`, ohne Abo. Ein bezahlter Tarif entsteht nur im Kaufweg
+            # (`stripe_routes._apply_plan_activation`), nie hier.
+            if plan_type != 'free':
+                logger.info("Nutzer %s hat Tarif %r gewaehlt; startet auf 'free' bis zur Zahlung",
+                            user_id, plan_type)
+                plan_type = 'free'
             websites_max = 1
-            exports_max = -1 if plan_type == 'expert' else 10
+            exports_max = 10
             
             await conn.execute(
                 """
