@@ -267,8 +267,8 @@ class LegalUpdateIntegration:
     ) -> int:
         """
         Legt Benachrichtigungen zu einem Rechts-Update an: hoechstens EINE je
-        Konto, und nur wenn das Update einer Regel des Pflichtenkatalogs
-        zugeordnet werden kann.
+        Konto, und nur wenn sich die Rechtsaenderung einer Regel des
+        Pflichtenkatalogs zuordnen laesst.
 
         Stand bis 11.12.2026: je Update eine Zeile je aktiver Website, ohne
         jeden Filter. Gemessen im einzigen Konto mit aktiven Websites (17
