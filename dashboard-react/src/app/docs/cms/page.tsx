@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import Einbindungscode from '@/components/docs/Einbindungscode';
 
 export const metadata: Metadata = {
@@ -116,9 +117,9 @@ export default function CmsIntegrationPage() {
         </div>
 
         <div className="mt-12 pt-6 border-t dark:border-zinc-800 border-gray-200 text-center dark:text-zinc-500 text-gray-500 text-sm">
-          <a href="/" className="text-blue-400 hover:text-blue-300">
+          <Link href="/" className="text-blue-400 hover:text-blue-300">
             ← Zurück zum Dashboard
-          </a>
+          </Link>
         </div>
       </div>
     </div>

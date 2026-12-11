@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { CheckCircle, XCircle, Loader2, RefreshCw, ImageIcon, Link2, FileCheck2, Info } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useActiveSite } from '@/contexts/ActiveSiteContext';
@@ -452,7 +453,7 @@ export default function AccessibilityWorklist() {
         {sitesLaden ? 'Websites werden geladen …' : sites.length === 0 ? (
           <>
             In Ihrem Konto ist noch keine Website angelegt.
-            <a href="/" className="underline font-semibold">Website auf dem Dashboard prüfen</a>
+            <Link href="/" className="underline font-semibold">Website auf dem Dashboard prüfen</Link>
           </>
         ) : 'Bitte zuerst oben eine Website auswählen.'}
       </div>
