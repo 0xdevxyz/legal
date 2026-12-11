@@ -1,5 +1,20 @@
 version: '3.8'
 
+# Container-Logs ueberleben den Container-Tausch (11.12.2026). Mit dem
+# Standardtreiber json-file loescht Docker das Log, sobald ein Rollout den
+# Container ersetzt; an dem Tag waren die Logs der ersten Kaeuferin schon
+# nach Stunden weg. Der syslog-Treiber schickt jede Zeile an rsyslog auf dem
+# Server (nur Loopback), der sie nach /var/log/complyo/<container>.log
+# schreibt; logrotate loescht nach 14 Tagen, wie die Datenschutzerklaerung
+# zusagt. `docker logs` geht weiter (Docker haelt einen lokalen Zwischenspeicher).
+# Einrichtung auf dem Server: sudo bash scripts/protokolle/einrichten.sh
+x-protokoll: &protokoll
+  driver: syslog
+  options:
+    syslog-address: "udp://127.0.0.1:5514"
+    syslog-format: "rfc5424micro"
+    tag: "{{.Name}}"
+
 networks:
   complyo-network:
     driver: bridge
@@ -52,6 +67,7 @@ services:
   backend:
     build: ./backend
     container_name: complyo-backend
+    logging: *protokoll
     init: true   # tini als PID 1 -> reapt verwaiste Kindprozesse (uvicorn reapt als PID 1 nicht)
     # Gemessen am 03.09.2026 nach dem Playwright-Leckfix: Grundverbrauch
     # ~200-290 MiB, je gleichzeitigem Browser rund 70 MiB. Bei 1 GiB lag
@@ -243,6 +259,7 @@ services:
       context: ./landing-react
       dockerfile: Dockerfile.prod
     container_name: complyo-landing
+    logging: *protokoll
     init: true   # tini als PID 1 -> reapt verwaiste Kindprozesse (Zombie-Schutz)
     ports:
       - "127.0.0.1:3003:3000"
@@ -271,6 +288,7 @@ services:
       context: ./dashboard-react
       dockerfile: Dockerfile.prod
     container_name: complyo-dashboard
+    logging: *protokoll
     init: true   # tini als PID 1 -> reapt verwaiste ssl_client-Kinder (Zombie-Schutz)
     ports:
       - "127.0.0.1:3001:3000"

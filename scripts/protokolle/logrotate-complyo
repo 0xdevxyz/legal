@@ -1,0 +1,20 @@
+# complyo-Container-Logs: taeglich drehen, nach spaetestens 14 Tagen weg.
+# Die Datenschutzerklaerung (landing-react/src/app/datenschutz/page.tsx) sagt:
+# "Die Server-Protokolle werden spaetestens nach 14 Tagen geloescht."
+# Aktuelle Datei plus 13 gedrehte = hoechstens 14 Tage. maxage greift
+# zusaetzlich, falls eine Datei einmal leer war und nicht gedreht wurde.
+# Installiert von scripts/protokolle/einrichten.sh nach /etc/logrotate.d/complyo.
+/var/log/complyo/*.log {
+    daily
+    rotate 13
+    maxage 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 syslog adm
+    sharedscripts
+    postrotate
+        /usr/lib/rsyslog/rsyslog-rotate
+    endscript
+}
