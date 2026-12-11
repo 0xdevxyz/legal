@@ -96,9 +96,7 @@ const SCHRITTE: Array<{
         Beobachtete Websites werden täglich auf Änderungen geprüft; ein Vollscan
         läuft nur, wenn sich etwas geändert hat, ein Turnus fällig ist oder sich
         die Rechtslage ändert. Benachrichtigt werden Sie nur, wenn etwas
-        schlechter wird — Score-Sturz oder neue kritische Befunde. Die{' '}
-        <Link href="/journey" className="text-teal-500 hover:underline">Journey</Link>{' '}
-        führt Sie durch die fünf Phasen bis zur laufenden Überwachung.
+        schlechter wird — Score-Sturz oder neue kritische Befunde.
       </>
     ),
   },

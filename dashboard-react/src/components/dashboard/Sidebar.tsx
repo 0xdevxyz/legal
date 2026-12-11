@@ -26,7 +26,6 @@ import {
   Menu,
   X,
   Lock,
-  Route,
   ScanLine,
   Globe,
   ListChecks,
@@ -64,7 +63,6 @@ const NAV_GROUPS: NavGroup[] = [
     title: 'Überblick',
     items: [
       { label: 'Dashboard', icon: LayoutDashboard, href: '/' },
-      { label: 'Journey', icon: Route, href: '/journey' },
     ],
   },
   {

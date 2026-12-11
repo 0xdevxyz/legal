@@ -84,6 +84,11 @@ VERBOTEN = {
     "abmahnsicher": r"abmahnsicher",
     "anwaltlich geprueft": r"anwaltlich\s+geprüft",
     "100 Prozent": r"(100\s?%|zu\s+100\s+Prozent)\s*(konform|sicher|rechts|DSGVO)",
+    # Das englische Wort im deutschen Satz rutschte am 11.12.2026 durch alle
+    # Muster oben: "Großartig! Ihre Website ist compliant!" im Einrichtungs-
+    # assistenten ab 90 Punkten und "Ihre Website ist jetzt rundum compliant"
+    # am Ende der Journey. Status-Schluessel wie 'compliant' im Code bleiben frei.
+    "compliant als Zustand": r"(ist|sind|rundum|größtenteils|jetzt)\s+compliant\b",
 }
 
 # Zeilen, die ein Muster tragen, aber nichts behaupten. Jeder Eintrag nennt

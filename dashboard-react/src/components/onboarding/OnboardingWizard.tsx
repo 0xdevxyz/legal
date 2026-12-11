@@ -231,7 +231,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete }
   const getComplianceMessage = (score: number, criticalCount: number, warningCount: number, totalIssues: number) => {
     if (score >= 90) {
       return {
-        title: "Großartig! Ihre Website ist compliant!",
+        title: `Starkes Ergebnis: ${score} von 100 Punkten in dieser Prüfung.`,
         color: "text-green-700",
         bgColor: "bg-green-100",
         emoji: "🎉"
@@ -240,7 +240,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete }
       const issueCount = criticalCount + warningCount;
       const issueText = issueCount === 1 ? 'Optimierungsmöglichkeit' : 'Optimierungsmöglichkeiten';
       return {
-        title: `Größtenteils compliant! Es gibt ${issueCount} ${issueText}.`,
+        title: `Solide Grundlage. Ich habe ${issueCount} ${issueText} gefunden.`,
         color: "text-emerald-700",
         bgColor: "bg-emerald-100",
         emoji: "👍"
