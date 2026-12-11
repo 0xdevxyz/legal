@@ -135,7 +135,7 @@ export const Orientierungsband: React.FC = () => {
     if (anzahlSeiten === 0) {
       return {
         titel: 'Prüfen Sie Ihre erste Website',
-        begruendung: 'Ohne Prüfung gibt es nichts zu zeigen. Der erste Durchlauf dauert rund zwei Minuten.',
+        begruendung: 'Ohne Prüfung gibt es nichts zu zeigen. Der erste Durchlauf dauert ein bis zwei Minuten.',
         knopf: 'Website eintragen',
         icon: ScanLine,
         ton: 'handeln',

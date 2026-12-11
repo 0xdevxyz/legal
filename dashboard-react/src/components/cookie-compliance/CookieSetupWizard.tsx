@@ -173,7 +173,7 @@ const CookieSetupWizard: React.FC<CookieSetupWizardProps> = ({
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Website automatisch scannen</h3>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">
-                  Wir erkennen automatisch alle Tracking-Services und Cookies auf Ihrer Website — in unter 10 Sekunden.
+                  Wir erkennen automatisch alle Tracking-Services und Cookies auf Ihrer Website. Das dauert etwa eine Minute.
                 </p>
               </div>
 

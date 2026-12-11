@@ -420,7 +420,9 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete, 
             <div className="bg-gray-50 rounded-xl p-4 mb-6 flex items-start gap-3">
               <Shield className="w-5 h-5 text-green-600 mt-0.5 shrink-0" />
               <p className="text-sm text-gray-600">
-                Die Analyse dauert <strong>10–20 Sekunden</strong> und prüft Ihre Website auf DSGVO, TDDDG, Impressumspflicht und BFSG-Barrierefreiheit.
+                {/* Gemessen am 11.12.2026 (nginx, Abgabe bis letzte Abfrage, 13 Scans):
+                    15 bis 77 Sekunden, mehrseitige Scans im Agenturkonto 74 und 77. */}
+                Die Analyse dauert <strong>rund eine Minute</strong>, bei größeren Websites bis zu zwei Minuten, und prüft Ihre Website auf DSGVO, TDDDG, Impressumspflicht und BFSG-Barrierefreiheit.
               </p>
             </div>
 
@@ -546,7 +548,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({ onComplete, 
               </button>
 
               <p className="text-center text-sm text-gray-500">
-                ⚡ Erste Ergebnisse in 10-20 Sekunden
+                Ergebnis nach rund einer Minute, bei größeren Websites bis zu zwei
               </p>
             </div>
           </div>
