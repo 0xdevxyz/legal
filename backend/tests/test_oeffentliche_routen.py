@@ -99,6 +99,10 @@ ERLAUBT = {
     # Kostenloser Check auf der Startseite; Ergebnis nur ueber eine uuid4-Kennung
     # (scan_auftraege.neue_kennung), rate-limitiert
     ("POST", "/analyze-preview"), ("POST", "/analyze-auftrag"), ("GET", "/analyze-auftrag/{kennung}"),
+    # Tarifauswahl der Ergebnisseite (11.12.2026): rechnet aus mitgeschickten
+    # Antworten und Messwerten eine Empfehlung, liest und speichert nichts,
+    # rate-limitiert (tarifwahl.py, tests/test_tarifwahl.py)
+    ("POST", "/tarifwahl"),
     # Feste Beschreibung der Barrierefreiheits-Funktionen fuer das Widget
     ("GET", "/feature-definitions"),
     # Datenschutzerklaerung von complyo selbst (gdpr_api)
