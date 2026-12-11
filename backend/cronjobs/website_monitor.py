@@ -1,51 +1,70 @@
 #!/usr/bin/env python3
 """
-Website-Monitoring
-==================
-Laeuft taeglich und beantwortet fuer jede beobachtete Website eine Frage:
-**hat sich etwas geaendert, das die Rechtslage beruehrt?**
+Website-Ueberwachung: ein Scan pro Woche und Website
+====================================================
+Zugesagt ist ueberall "woechentlich" (Daniel, 11.12.2026: "wir machen es
+einheitlich woechentlich. Warum sollten wir es taeglich machen?"). Seit dem
+12.12.2026 tut der Lauf auch nichts anderes mehr: jede beobachtete Website wird
+einmal pro Woche vollstaendig gescannt.
 
-Warum nicht einfach jede Nacht alles neu scannen: Ein Vollscan kostet
-Browser-Rendering, axe-core und KI-Aufrufe. Bei 1.000 beobachteten Domains
-waeren das 30.000 Vollscans im Monat — bei einem Monatspreis im niedrigen
-zweistelligen Bereich rechnet sich das nicht, und die allermeisten Scans
-faenden exakt dasselbe wie am Vortag.
+Was es bis dahin gab und warum es weg ist (Messung 11.12.2026 ueber 14 Tage,
+11 bis 17 Websites, 85 Vollscans):
 
-Deshalb zwei Stufen:
+  * Leichter Check jede Nacht (Startseite holen, Fingerabdruck vergleichen)
+    mit Vollscan bei Aenderung: 28 Scans. Zwei Websites wurden tagelang jede
+    Nacht voll gescannt, weil sich ihre Startseite jeden Tag aendert.
+  * Vollscan aller Websites nach jeder eingestuften Rechtsaenderung
+    (`rescan_required`): 44 Scans. Der Rechts-Monitor stuft alle paar Tage
+    etwas ein und markiert dann jede aktive Website.
+  * Turnus nach `scan_frequency`: 8 Scans. Die Spalte stand bei allen auf
+    weekly, kein Endpunkt aendert sie.
 
-  1. LEICHTER CHECK (taeglich, Kosten nahe null)
-     Startseite und Pflichtseiten abrufen, Fingerabdruck der rechtlich
-     relevanten Teile bilden. Aendert sich nichts, ist nichts zu tun.
+Das war an zwei Stellen mehr als zugesagt und an einer weniger: die
+Faelligkeit verglich Zeitstempel, und weil ein Scan erst Minuten nach dem
+Start des Laufs endet, war eine Website nach sieben Tagen nie "sieben Tage
+alt". Der Turnus lag in Wahrheit bei acht Tagen.
 
-  2. VOLLSCAN (nur wenn noetig)
-     - der Fingerabdruck hat sich geaendert (Seite wurde angefasst)
-     - die eingestellte Frequenz ist faellig (weekly/monthly)
-     - `rescan_required` ist gesetzt (neue Rechtslage; setzt der
-       Legal-Change-Monitor)
+Jetzt gilt eine Regel:
+
+    Faellig ist eine Website, wenn ihr letzter Scan durch die Ueberwachung
+    sieben Kalendertage (UTC) zurueckliegt.
+
+Der Cron startet weiter jede Nacht, er ist aber nur der Zeitgeber. Findet er
+nichts Faelliges, liest er eine Tabelle und endet, ohne eine Kundenseite
+abzurufen und ohne etwas zu schreiben. Dass er jede Nacht nachsieht, hat zwei
+Gruende: faellt eine Nacht aus oder scheitert ein Scan, holt die naechste ihn
+nach (ein Lauf nur an einem festen Wochentag liesse die Website dann 14 Tage
+liegen), und neue Websites verteilen sich ueber die Woche, statt sich an
+einem Tag zu stauen.
+
+Eine neue Rechtslage loest keinen Scan ausser der Reihe mehr aus. Die Marke
+`rescan_required` bleibt stehen, der naechste Wochen-Scan ist der Neu-Check
+und loescht sie. Wer frueher Gewissheit will, scannt im Dashboard von Hand;
+die Meldung "Neu scannen empfohlen" sagt genau das.
 
 Verschlechtert sich der Score oder kommt ein kritischer Befund dazu, wird eine
-Benachrichtigung geschrieben. Genau das ist der Wert fuer den Kunden: nicht
-"wir scannen taeglich", sondern "wir melden uns, wenn etwas kaputtgeht".
+Benachrichtigung geschrieben.
+
+Aufruf:
+    python3 cronjobs/website_monitor.py          scannt, was heute faellig ist
+    python3 cronjobs/website_monitor.py --plan   zeigt nur, wer wann faellig ist
 """
 
 import asyncio
-import hashlib
 import logging
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import asyncpg
-from bs4 import BeautifulSoup
 
 # Erst nach dem sys.path-Eintrag oben importierbar: der Cron laeuft als Skript
 # aus cronjobs/, nicht als Teil des Pakets.
 from compliance_engine import ai_budget
-from compliance_engine.sicherer_abruf import sichere_session
 
 _log_handlers = [logging.StreamHandler()]
 try:
@@ -62,90 +81,18 @@ logger = logging.getLogger("website_monitor")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
-# Wie oft ein Vollscan spaetestens faellig wird, auch ohne erkannte Aenderung.
-FREQUENZ_TAGE = {
-    "daily": 1,
-    "weekly": 7,
-    "monthly": 30,
-}
-FREQUENZ_STANDARD = 7
+# Der Prueftakt, fuer alle Websites gleich. `scan_frequency` in tracked_websites
+# wird nicht mehr gelesen: zugesagt ist ein Takt, also gibt es einen.
+# tests/test_pruef_takt.py haelt die Zahl gegen die Zusage fest.
+PRUEF_TAKT_TAGE = 7
 
-# Gleichzeitige Vollscans. Bewusst niedrig: die Scans laufen gegen fremde
+# Gleichzeitige Scans. Bewusst niedrig: die Scans laufen gegen fremde
 # Server und teilen sich einen Browser.
 PARALLELE_SCANS = 3
 
 # Ab wieviel Punkten Verschlechterung benachrichtigt wird. Kleine Schwankungen
 # (z.B. ein zusaetzliches Deko-Bild ohne Alt-Text) sollen niemanden wecken.
 SCHWELLE_VERSCHLECHTERUNG = 5
-
-
-def _fingerabdruck(html: str) -> str:
-    """
-    Fingerabdruck der rechtlich relevanten Seitenteile.
-
-    Bewusst NICHT der ganze HTML-Hash: der aendert sich bei jedem Cache-Buster,
-    jedem Zufalls-Token und jedem rotierenden Werbebanner — dann waere jeder
-    Tag ein Vollscan und die Ersparnis dahin. Betrachtet werden die Teile, an
-    denen sich Compliance ueberhaupt aendern kann.
-    """
-    try:
-        soup = BeautifulSoup(html, "html.parser")
-    except Exception:
-        return hashlib.sha256(html.encode("utf-8", "replace")).hexdigest()
-
-    teile: List[str] = []
-
-    # eingebundene Skripte (Tracker!) — nur Host+Pfad, ohne Query
-    for tag in soup.find_all("script", src=True):
-        src = tag["src"].split("?")[0]
-        teile.append(f"script:{src}")
-
-    # Formulare: Anzahl Felder und Ziel
-    for form in soup.find_all("form"):
-        felder = len(form.find_all(["input", "select", "textarea"]))
-        teile.append(f"form:{form.get('action', '')}:{felder}")
-
-    # Links auf Pflichtseiten
-    for a in soup.find_all("a", href=True):
-        href = a["href"].lower()
-        for wort in ("impressum", "datenschutz", "agb", "widerruf", "cookie", "barrierefrei"):
-            if wort in href:
-                teile.append(f"link:{wort}")
-                break
-
-    # Bilder ohne Alt-Text (Anzahl) und iframes (Einbettungen)
-    ohne_alt = sum(1 for img in soup.find_all("img") if not (img.get("alt") or "").strip())
-    teile.append(f"img_ohne_alt:{ohne_alt}")
-    teile.append(f"iframes:{len(soup.find_all('iframe'))}")
-
-    # sichtbarer Text, grob — faengt geaenderte Rechtstexte
-    text = " ".join((soup.get_text(separator=" ") or "").split())
-    teile.append(f"textlen:{len(text) // 100}")
-
-    roh = "|".join(sorted(teile))
-    return hashlib.sha256(roh.encode("utf-8", "replace")).hexdigest()
-
-
-async def _hole(url: str, timeout: int = 15) -> Optional[str]:
-    import aiohttp
-    import ssl as _ssl
-    import certifi
-
-    ctx = _ssl.create_default_context(cafile=certifi.where())
-    try:
-        async with sichere_session(connector=aiohttp.TCPConnector(ssl=ctx)) as s:
-            async with s.get(
-                url,
-                timeout=aiohttp.ClientTimeout(total=timeout),
-                headers={"User-Agent": "Mozilla/5.0 (compatible; ComplyoMonitor/1.0)"},
-                allow_redirects=True,
-            ) as r:
-                if r.status >= 400:
-                    return None
-                return await r.text()
-    except Exception as e:
-        logger.info(f"   nicht abrufbar: {url} ({type(e).__name__})")
-        return None
 
 
 # Reservierte Namen aus RFC 2606 und RFC 6761. Sie gehoeren niemandem, loesen
@@ -172,27 +119,86 @@ def ist_beispieldomain(url: str) -> bool:
     return wirt.endswith(RESERVIERTE_ENDUNGEN)
 
 
-def _vollscan_noetig(site: dict, neuer_abdruck: Optional[str]) -> "tuple[bool, str]":
-    """Entscheidet, ob ein Vollscan laufen muss — und nennt den Grund."""
+def _naiv_utc(zeit: Optional[datetime]) -> Optional[datetime]:
+    """Zeitstempel ohne Zone, in UTC. Die Spalten sind `timestamp` ohne Zone
+    und die Datenbank laeuft in UTC; kommt doch einmal einer mit Zone, wird er
+    umgerechnet statt falsch verglichen."""
+    if zeit is not None and zeit.tzinfo is not None:
+        return zeit.astimezone(timezone.utc).replace(tzinfo=None)
+    return zeit
+
+
+def _bezug(site: dict) -> Optional[datetime]:
+    """
+    Der Zeitpunkt, ab dem die Woche zaehlt.
+
+    Im Normalfall der letzte Scan durch die Ueberwachung (`last_check_date`).
+    Ein Scan von Hand im Dashboard verschiebt ihn nicht: die Ueberwachung haelt
+    ihren eigenen Rhythmus, und am oeffentlichen Nachweis ist "zuletzt von der
+    Ueberwachung angesehen" damit nie aelter als eine Woche.
+
+    Zwei Faelle brauchen das aeltere der beiden Daten:
+
+      * Neue Website. Die Ueberwachung hat sie noch nie gescannt, es gibt nur
+        den ersten Scan aus dem Dashboard (`last_scan_date`, seit 389fc96 legt
+        dieser Scan die Zeile an). Die Woche zaehlt ab dort.
+      * Bestand vom 11.12.2026. Bis dahin stempelte der leichte Check
+        `last_check_date` jede Nacht, ohne zu scannen. Solche Zeilen tragen ein
+        Sichtdatum, das juenger ist als ihr letzter Scan. Zaehlte das
+        Sichtdatum, laege zwischen zwei Scans einmalig mehr als eine Woche.
+
+    Nach dem ersten Wochen-Scan sind beide Daten gleich, und das aeltere ist
+    von da an immer `last_check_date`.
+    """
+    scan = _naiv_utc(site.get("last_scan_date"))
+    sicht = _naiv_utc(site.get("last_check_date"))
+    if scan and sicht:
+        return min(scan, sicht)
+    return scan
+
+
+def _faellig(site: dict, heute: Optional[date] = None) -> "tuple[bool, str]":
+    """Ist der Wochen-Scan dieser Website heute dran? Nennt den Grund.
+
+    Verglichen werden Kalendertage, nicht Zeitstempel: ein Scan vom Montag
+    04:33 ist am naechsten Montag um 04:30 faellig, obwohl bis zur vollen
+    Woche drei Minuten fehlen. Mit Zeitstempeln rutschte der Turnus auf acht
+    Tage.
+    """
+    heute = heute or datetime.utcnow().date()
+    bezug = _bezug(site)
+    if bezug is None:
+        # Ohne jeden Scan gibt es nichts, ab dem eine Woche zaehlen koennte.
+        return True, "noch nie gescannt"
+
+    faellig_am = bezug.date() + timedelta(days=PRUEF_TAKT_TAGE)
+    if heute < faellig_am:
+        return False, f"nächster Wochen-Scan am {faellig_am:%d.%m.%Y}"
+
+    grund = "Wochen-Scan"
+    verzug = (heute - faellig_am).days
+    if verzug > 0:
+        grund += f", {verzug} Tag(e) nachgeholt"
     if site.get("rescan_required"):
-        return True, f"neue Rechtslage ({site.get('rescan_reason') or 'Rescan angefordert'})"
+        grund += f", zugleich Neu-Check nach Rechtsänderung ({site.get('rescan_reason') or 'ohne Angabe'})"
+    return True, grund
 
-    letzter = site.get("last_scan_date")
-    if not letzter:
-        return True, "noch nie geprüft"
 
-    tage = FREQUENZ_TAGE.get((site.get("scan_frequency") or "").lower(), FREQUENZ_STANDARD)
-    if datetime.utcnow() - letzter >= timedelta(days=tage):
-        return True, f"turnusmäßig fällig ({site.get('scan_frequency') or 'weekly'})"
+def _einstufen(row, heute: date) -> "Optional[tuple[dict, str, bool, str]]":
+    """(Zeile, Adresse, faellig, Grund). None bei reservierten Beispielnamen."""
+    site = dict(row)
+    url = site["url"]
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
 
-    alter_abdruck = (site.get("content_fingerprint") or "")
-    if neuer_abdruck and alter_abdruck and neuer_abdruck != alter_abdruck:
-        return True, "Seiteninhalt hat sich geändert"
+    if ist_beispieldomain(url):
+        # Nicht still ueberspringen: wer den Eintrag angelegt hat, soll im Log
+        # sehen, warum nichts passiert.
+        logger.info(f"   {url}: reservierter Beispielname, wird nicht gescannt")
+        return None
 
-    if neuer_abdruck and not alter_abdruck:
-        return True, "erster Fingerabdruck"
-
-    return False, "unverändert"
+    faellig, grund = _faellig(site, heute)
+    return site, url, faellig, grund
 
 
 async def _scanne(url: str, budget: int) -> Optional[dict]:
@@ -282,72 +288,58 @@ async def _benachrichtige(conn, site: dict, alt: Optional[float], neu: float, kr
         logger.warning(f"   Benachrichtigung fehlgeschlagen: {e}")
 
 
-async def main():
+async def main(nur_plan: bool = False) -> int:
+    """Scannt, was heute faellig ist. Mit `nur_plan` wird nur gelistet."""
     if not DATABASE_URL:
         logger.error("DATABASE_URL fehlt — Abbruch")
         return 1
 
     pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=5)
-    gescannt = geprueft = uebersprungen = 0
+    gescannt = fehlgeschlagen = 0
 
     try:
         async with pool.acquire() as conn:
-            # Spalte fuer den Fingerabdruck bei Bedarf anlegen — der Job soll
-            # ohne separaten Migrationsschritt lauffaehig sein.
-            await conn.execute(
-                "ALTER TABLE tracked_websites "
-                "ADD COLUMN IF NOT EXISTS content_fingerprint TEXT"
-            )
-            await conn.execute(
-                "ALTER TABLE tracked_websites "
-                "ADD COLUMN IF NOT EXISTS last_check_date TIMESTAMP"
-            )
+            if not nur_plan:
+                # Der Job soll ohne separaten Migrationsschritt lauffaehig sein.
+                await conn.execute(
+                    "ALTER TABLE tracked_websites "
+                    "ADD COLUMN IF NOT EXISTS last_check_date TIMESTAMP"
+                )
             sites = await conn.fetch(
                 """
-                SELECT tw.id, tw.url, tw.user_id, tw.scan_frequency,
-                       tw.notification_enabled, tw.last_scan_date, tw.last_score,
-                       tw.rescan_required, tw.rescan_reason, tw.content_fingerprint,
+                SELECT tw.id, tw.url, tw.user_id,
+                       tw.notification_enabled, tw.last_scan_date, tw.last_check_date,
+                       tw.last_score, tw.rescan_required, tw.rescan_reason,
                        COALESCE(u.plan_type, 'free') AS plan_type
                 FROM tracked_websites tw
                 LEFT JOIN users u ON u.id = tw.user_id
                 WHERE tw.status = 'active'
-                ORDER BY COALESCE(tw.last_scan_date, '1970-01-01'::timestamp) ASC
+                ORDER BY COALESCE(tw.last_check_date, tw.last_scan_date,
+                                  '1970-01-01'::timestamp) ASC
                 """
             )
 
-        logger.info(f"Website-Monitoring: {len(sites)} beobachtete Website(s)")
+        heute = datetime.utcnow().date()
+        eingestuft = [e for e in (_einstufen(r, heute) for r in sites) if e]
+        faellige = [e for e in eingestuft if e[2]]
+        beispielnamen = len(sites) - len(eingestuft)
+
+        logger.info(
+            f"Website-Überwachung: {len(eingestuft)} aktive Website(s), "
+            f"{len(faellige)} heute fällig"
+            + (" (nur Plan, es wird nichts gescannt)" if nur_plan else "")
+        )
+        for _site, url, faellig, grund in eingestuft:
+            if nur_plan or not faellig:
+                logger.info(f"   {url}: {'FÄLLIG, ' if faellig else ''}{grund}")
+        if nur_plan:
+            return 0
+
         semaphor = asyncio.Semaphore(PARALLELE_SCANS)
 
-        async def eine(row):
-            nonlocal gescannt, geprueft, uebersprungen
-            site = dict(row)
-            url = site["url"]
-            if not url.startswith(("http://", "https://")):
-                url = "https://" + url
-
-            if ist_beispieldomain(url):
-                # Nicht still ueberspringen: wer den Eintrag angelegt hat, soll
-                # im Log sehen, warum nichts passiert.
-                uebersprungen += 1
-                logger.info(f"   {url}: reservierter Beispielname — nicht geprüft")
-                return
-
-            geprueft += 1
-            html = await _hole(url)
-            abdruck = _fingerabdruck(html) if html else None
-
-            noetig, grund = _vollscan_noetig(site, abdruck)
-            if not noetig:
-                uebersprungen += 1
-                logger.info(f"   {url}: {grund} — kein Vollscan")
-                async with pool.acquire() as conn:
-                    await conn.execute(
-                        "UPDATE tracked_websites SET last_check_date = now() WHERE id = $1",
-                        site["id"],
-                    )
-                return
-
-            logger.info(f"   {url}: {grund} → Vollscan")
+        async def eine(site: dict, url: str, grund: str):
+            nonlocal gescannt, fehlgeschlagen
+            logger.info(f"   {url}: {grund} → Scan")
             # Die KI-Kosten dieses Scans gehoeren dem Konto, dessen Website hier
             # ueberwacht wird — nicht dem Topf fuer anonyme Vorschau-Scans, in
             # dem sie bis zum 08.09.2026 gelandet sind.
@@ -355,6 +347,9 @@ async def main():
                 async with semaphor:
                     ergebnis = await _scanne(url, budget=10)
             if not ergebnis:
+                # Nichts stempeln: die Website bleibt faellig und ist in der
+                # naechsten Nacht wieder dran.
+                fehlgeschlagen += 1
                 return
 
             gescannt += 1
@@ -367,12 +362,11 @@ async def main():
                     """
                     UPDATE tracked_websites
                     SET last_score = $2, last_scan_date = now(), last_check_date = now(),
-                        content_fingerprint = COALESCE($3, content_fingerprint),
                         scan_count = COALESCE(scan_count, 0) + 1,
                         rescan_required = FALSE, updated_at = now()
                     WHERE id = $1
                     """,
-                    site["id"], float(score), abdruck,
+                    site["id"], float(score),
                 )
                 try:
                     # Auf das Ziel-Dict-Format normalisieren (Spiegel von
@@ -402,16 +396,37 @@ async def main():
 
                 await _benachrichtige(conn, site, alt, float(score), kritisch)
 
-        await asyncio.gather(*[eine(r) for r in sites], return_exceptions=True)
+        ergebnisse = await asyncio.gather(
+            *[eine(site, url, grund) for site, url, _f, grund in faellige],
+            return_exceptions=True,
+        )
+        # Bis 12.12.2026 verschluckte gather() jede Ausnahme: ein Fehler nach
+        # dem Scan (etwa beim Schreiben) stand in keinem Log.
+        for (_site, url, _f, _g), ergebnis in zip(faellige, ergebnisse):
+            if isinstance(ergebnis, BaseException):
+                fehlgeschlagen += 1
+                logger.warning(f"   {url}: abgebrochen mit {type(ergebnis).__name__}: {ergebnis}")
 
         logger.info(
-            f"Fertig: {geprueft} geprüft, {gescannt} vollgescannt, "
-            f"{uebersprungen} unverändert übersprungen"
+            f"Fertig: {len(eingestuft)} aktiv, {len(faellige)} fällig, "
+            f"{gescannt} gescannt, {fehlgeschlagen} fehlgeschlagen, "
+            f"{len(eingestuft) - len(faellige)} nicht fällig"
+            + (f", {beispielnamen} Beispielname(n) ausgelassen" if beispielnamen else "")
         )
+        if fehlgeschlagen:
+            logger.warning(
+                f"{fehlgeschlagen} Scan(s) ohne Ergebnis: bleiben fällig und "
+                f"sind im nächsten Lauf wieder dran"
+            )
         return 0
     finally:
         await pool.close()
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()) or 0)
+    import argparse
+
+    _p = argparse.ArgumentParser(description="Website-Überwachung: ein Scan pro Woche und Website")
+    _p.add_argument("--plan", action="store_true",
+                    help="nur zeigen, welche Website wann fällig ist; scannt und schreibt nichts")
+    sys.exit(asyncio.run(main(nur_plan=_p.parse_args().plan)) or 0)

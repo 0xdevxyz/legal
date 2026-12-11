@@ -66,8 +66,9 @@ Website-Prüfungen ([[scan-analyze-kern]]) und Neuerzeugung betroffener Rechtste
      Logs 23. bis 25.09.: 0 bis 2 Regeln je Update.
   2. `_flag_websites_for_rescan()` (Z. 429) markiert **alle** aktiven `tracked_websites`
      (bewusst ohne Kategorie-Auswahl), nicht bei Duplikaten (Guard seit 15.09.).
-     Abgearbeitet von `cronjobs/website_monitor.py` (04:30, Vollscan bei `rescan_required`)
-     und nach jedem Scan in `public_routes.py:522` zurückgesetzt.
+     Seit 12.12.2026 löst die Marke keinen Scan außer der Reihe mehr aus: der nächste
+     Wochen-Scan von `cronjobs/website_monitor.py` ist der Neu-Check und setzt sie zurück,
+     ebenso jeder Scan von Hand (`public_routes.py:522`).
   3. `create_scan_notification_for_users()` (Z. 263) → `user_legal_notifications`
      (`rescan_required`), nicht bei Duplikaten. Log 2026-09-27: „6 User über Legal Update #805
      benachrichtigt“.
@@ -123,7 +124,8 @@ Website-Prüfungen ([[scan-analyze-kern]]) und Neuerzeugung betroffener Rechtste
   → `/var/log/complyo-legal-monitor.log`; schreibt je Lauf eine Zeile `legal_monitoring_logs`
   (live 48 × `completed`, letzte 2026-09-27 05:00).
 - `0 6 * * *` `cronjobs/fetch_news.py` (nur RSS) → `/var/log/complyo-news-fetch.log`
-- `30 4 * * *` `cronjobs/website_monitor.py` arbeitet `rescan_required` ab.
+- `30 4 * * *` `cronjobs/website_monitor.py` scannt jede aktive Website einmal pro Woche
+  (Zeitgeber jede Nacht, Scan nur bei Fälligkeit; `--plan` zeigt die Termine).
 - Nicht im Cron: `cronjobs/legal_news_cronjob.py` (E-Mail-Benachrichtigung, Digest).
 - Letzte Läufe: 2026-09-25 „8 erkannt, 8 neu, 5 neue Prüfungen“; 2026-09-26 „0 erkannt“;
   2026-09-27 „1 erkannt, 1 neu“, Update #805, 6 Sites zum Rescan markiert.

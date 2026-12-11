@@ -53,7 +53,7 @@ const ZEILEN: Zeile[] = [
     selbst: { wert: 'teils', text: 'Sie müssen es mitbekommen.' },
     anwaltAgentur: { wert: 'teils', text: 'Neuer Auftrag, neue Rechnung.' },
     overlay: { wert: 'nein', text: 'Nichts passiert.' },
-    complyo: { wert: 'ja', text: 'Neu-Check, sobald sich die Rechtslage ändert.' },
+    complyo: { wert: 'ja', text: 'Neu-Check im nächsten Wochen-Scan.' },
   },
   {
     merkmal: 'Klärt, ob eine Pflicht für Sie überhaupt gilt',

@@ -116,8 +116,8 @@ PLAN_WEBSITES_MAX = {
     "free":   1,
     "single": 1,
     "pro":    1,
-    # Monitoring: 10 beobachtete Websites. Der zweistufige Wachdienst
-    # (Leichtcheck taeglich, Vollscan nur bei Grund) macht das wirtschaftlich.
+    # Monitoring: 10 beobachtete Websites, je ein Scan pro Woche
+    # (cronjobs/website_monitor.py, PRUEF_TAKT_TAGE).
     "monitor": 10,
     "agency": 25,
     "expert": 1,
