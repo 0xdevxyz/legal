@@ -1,6 +1,6 @@
 'use client';
-import React from 'react';
-import { Check, ArrowRight, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, ArrowRight, Gauge, Sparkles } from 'lucide-react';
 import { useHerkunft, mitHerkunft } from '@/lib/herkunft';
 import {
   PREIS_START, PREIS_PRO, PREIS_PRO_JAHR, AGENTUR_PREIS_MONAT, AGENTUR_PREIS_JAHR, AGENTUR_PROJEKTE,
@@ -89,6 +89,61 @@ const PLANS: Plan[] = [
   },
 ];
 
+/**
+ * Eigener Einstieg in die Tarifauswahl, direkt ueber der Preistabelle
+ * (Daniel, 11.12.2026). Vorher stand hier nur eine Textzeile mit Link; wer
+ * auf die Preise schaut, hat sie kaum gesehen. Die Adresse geht per ?url= an
+ * /bfsg-check/, dort startet der Scan sofort und die vier Fragen erscheinen
+ * waehrend der Messung. Keine eigene Logik hier: Messung und Regeln bleiben
+ * an einer Stelle (WebsiteScanner, backend/tarifwahl.py).
+ */
+function TarifEinstieg() {
+  const [adresse, setAdresse] = useState('');
+  const los = (e: React.FormEvent) => {
+    e.preventDefault();
+    const a = adresse.trim();
+    window.location.href = a
+      ? `/bfsg-check/?url=${encodeURIComponent(a)}#scanner`
+      : '/bfsg-check/#scanner';
+  };
+  return (
+    <div className="mb-8 rounded-2xl bg-white border-2 border-gray-200 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center gap-6">
+      <div className="flex-1">
+        <div className="inline-flex items-center gap-2 bg-akzent-100 rounded-full px-3 py-1 mb-3">
+          <Gauge className="w-4 h-4 text-akzent-700" aria-hidden="true" />
+          <span className="text-xs font-semibold text-akzent-800 uppercase tracking-wide">Tarifauswahl</span>
+        </div>
+        <h3 className="font-heading text-2xl font-extrabold text-gray-900 mb-2">Welcher Tarif passt zu mir?</h3>
+        <p className="text-gray-600 text-sm leading-relaxed max-w-xl">
+          Gib deine Website ein. Complyo misst sie, stellt dir währenddessen vier Fragen
+          (Cookie-Banner, BFSG, Rechtstexte, Update-Service) und empfiehlt dann einen Tarif mit Begründung.
+          Das kann auch Free sein.
+        </p>
+      </div>
+      <form onSubmit={los} className="flex flex-col sm:flex-row gap-2.5 lg:w-[30rem] flex-shrink-0">
+        <label htmlFor="tarif-einstieg-url" className="sr-only">Adresse deiner Website</label>
+        <input
+          id="tarif-einstieg-url"
+          type="text"
+          inputMode="url"
+          autoComplete="url"
+          placeholder="deine-website.de"
+          value={adresse}
+          onChange={(e) => setAdresse(e.target.value)}
+          className="flex-1 min-w-0 rounded-xl border-2 border-gray-200 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-500 focus:border-akzent-600 focus:ring-4 focus:ring-akzent-100 outline-none"
+        />
+        <button
+          type="submit"
+          className="inline-flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
+        >
+          Tarif finden
+          <ArrowRight className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export default function PricingSection({ kampagne }: { kampagne?: string } = {}) {
   // Herkunft (utm) reist mit in die Registrierung, damit ein Kauf seinem
   // Kanal zugeordnet werden kann. Siehe lib/herkunft.ts. Ohne utm-Angabe
@@ -110,16 +165,9 @@ export default function PricingSection({ kampagne }: { kampagne?: string } = {})
             Du siehst zuerst, was auf deiner Website nicht stimmt – vollständig und ohne Zahlungsdaten.
             Erst wenn du die Befunde abstellen willst, wird ein Tarif fällig.
           </p>
-          {/* Tarifauswahl (11.12.2026): die Ergebnisseite misst und fragt,
-              welcher Tarif passt. Wer hier unsicher ist, geht diesen Weg. */}
-          <p className="text-gray-700 leading-relaxed mt-4">
-            Unsicher, welcher Tarif passt?{' '}
-            <a href="/bfsg-check/#scanner" className="font-semibold text-akzent-800 underline underline-offset-2 hover:text-akzent-900">
-              Website prüfen und vier Fragen beantworten
-            </a>
-            , dann empfiehlt Complyo einen Tarif mit Begründung.
-          </p>
         </div>
+
+        <TarifEinstieg />
 
         {/* Der eine Ort fuer die Akzentfarbe als Flaeche: ein Rahmen um die
             Tarife, innen Karten in Weiss und Grau, nur Pro traegt Rand und Knopf. */}

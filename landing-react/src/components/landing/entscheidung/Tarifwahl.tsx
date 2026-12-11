@@ -305,14 +305,18 @@ export default function Tarifwahl({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {[
               {
-                w: 'datenschutz', titel: 'Datenschutzerklärung',
+                // Datenschutz und Impressum braucht jede Website, deshalb eine
+                // Angabe. Shop-Texte stehen getrennt, weil sie nur betrifft,
+                // wer online verkauft (Daniel, 11.12.2026).
+                w: 'texte', titel: 'Datenschutzerklärung und Impressum',
                 text: 'Erstellen und aktuell halten',
-                mess: b && b.dsgvo > 0 ? `gemessen: ${befunde(b.dsgvo)} im Datenschutz` : '',
+                mess: b && b.dsgvo + b.rechtstexte > 0
+                  ? `gemessen: ${befunde(b.dsgvo + b.rechtstexte)} in Datenschutz und Pflichttexten` : '',
               },
               {
-                w: 'rechtstexte', titel: 'Rechtstexte',
-                text: 'Impressum, AGB, Widerruf',
-                mess: b && b.rechtstexte > 0 ? `gemessen: ${befunde(b.rechtstexte)} in den Pflichttexten` : '',
+                w: 'shop', titel: 'Shop-Texte',
+                text: 'AGB und Widerrufsbelehrung, wenn Sie online verkaufen',
+                mess: '',
               },
               {
                 w: 'barrierefreiheit', titel: 'Barrierefreiheit',

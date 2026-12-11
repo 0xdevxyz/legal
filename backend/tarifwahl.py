@@ -16,8 +16,8 @@ Gefragt, weil es auf keiner Website steht:
   * vorhandenen Cookie-Banner behalten oder ersetzen
   * Beschäftigte, Umsatz und ob Verbraucher über die Website kaufen, buchen
     oder einen Vertrag schließen (BFSG-Einordnung)
-  * was complyo übernehmen soll: Datenschutzerklärung, Rechtstexte,
-    Update-Service
+  * was complyo übernehmen soll: Datenschutzerklärung und Impressum,
+    Shop-Texte (AGB, Widerruf), Barrierefreiheit, Update-Service
 
 Regeln
 ------
@@ -62,15 +62,30 @@ MODUL_NAME = {
     UPDATES: "Update-Service",
 }
 
-# Wünsche aus dem Formular und das Modul, das sie abdeckt. Datenschutz und
-# Rechtstexte sind zwei Fragen und ein Baustein: beides liegt im Modul
-# legal_texts (Impressum, Datenschutzerklärung, AGB).
+# Wünsche aus dem Formular und das Modul, das sie abdeckt.
+#
+# Seit 11.12.2026 (Daniel) fragt das Formular Datenschutzerklärung und
+# Impressum als EINE Angabe ("texte") und die Shop-Texte getrennt ("shop":
+# AGB, Widerrufsbelehrung). Grund: Datenschutz und Impressum braucht jede
+# Website, Shop-Texte nur, wer online verkauft; zwei Kästchen für denselben
+# Baustein haben zudem den Eindruck von zwei Bausteinen erweckt. Technisch
+# liegt alles weiter im Modul legal_texts, ein eigener Shop-Baustein mit
+# eigenem Preis ist nicht entschieden. "datenschutz" und "rechtstexte" sind
+# die alten Kennungen und bleiben gültig.
 WUNSCH_MODUL = {
     "cookie": COOKIE,
     "barrierefreiheit": A11Y,
+    "texte": TEXTE,
+    "shop": TEXTE,
     "datenschutz": TEXTE,
     "rechtstexte": TEXTE,
     "updates": UPDATES,
+}
+_TEXT_WUNSCH = {
+    "texte": "Datenschutzerklärung und Impressum",
+    "datenschutz": "Datenschutzerklärung",
+    "rechtstexte": "Rechtstexte",
+    "shop": "Shop-Texte (AGB, Widerrufsbelehrung)",
 }
 
 WEBSITES = ("eine", "mehrere", "viele", "kunden")
@@ -247,13 +262,18 @@ def empfehlung(antworten: Optional[Dict[str, Any]],
         )
 
     # --- Datenschutzerklärung und Rechtstexte ------------------------------
-    gewaehlt_texte = [w for w in ("datenschutz", "rechtstexte") if w in wuensche]
+    gewaehlt_texte = [w for w in _TEXT_WUNSCH if w in wuensche]
     if gewaehlt_texte:
-        was = {"datenschutz": "Datenschutzerklärung", "rechtstexte": "Rechtstexte"}
         bausteine[TEXTE] = (
-            "Von Ihnen gewählt: " + " und ".join(was[w] for w in gewaehlt_texte)
+            "Von Ihnen gewählt: " + " sowie ".join(_TEXT_WUNSCH[w] for w in gewaehlt_texte)
             + (f"; gemessen: {_befunde(n_texte)} in Datenschutz und Rechtstexten." if n_texte else ".")
         )
+        if "shop" in wuensche and antworten.get("verbraucher_vertrag") is False:
+            hinweise.append(
+                "Sie haben Shop-Texte gewählt, aber angegeben, dass die Website "
+                "nur informiert. Eine Widerrufsbelehrung setzt voraus, dass "
+                "Verbraucher über die Website bestellen können; bitte Frage 3 prüfen."
+            )
     elif n_texte:
         hinweise.append(
             f"Gemessen: {_befunde(n_texte)} in Datenschutz und Rechtstexten. "

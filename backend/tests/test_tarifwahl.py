@@ -168,3 +168,25 @@ class TestRoute:
     def test_vorschau_reicht_banner_anbieter_durch(self):
         quelle = open(os.path.join(BACKEND, "public_routes.py"), encoding="utf-8").read()
         assert '"banner_anbieter": (scan_result.get("banner_anbieter") or {}).get("name")' in quelle
+
+
+class TestTexteUndShop:
+    """Seit 11.12.2026: Datenschutz und Impressum eine Angabe, Shop getrennt."""
+
+    def test_texte_allein_ist_start_mit_legal_texts(self):
+        e = t.empfehlung({"websites": "eine", "banner": "behalten", "wuensche": ["texte"]}, _m())
+        assert e["tarif"] == "single"
+        assert e["register_pfad"] == "/register?plan=single&module=legal_texts"
+        assert "Datenschutzerklärung und Impressum" in e["bausteine"][0]["grund"]
+
+    def test_texte_und_shop_bleiben_ein_baustein(self):
+        e = t.empfehlung({"websites": "eine", "banner": "behalten",
+                          "verbraucher_vertrag": True, "wuensche": ["texte", "shop"]}, _m())
+        assert e["tarif"] == "single"
+        assert [b["id"] for b in e["bausteine"]] == ["legal_texts"]
+        assert "Widerrufsbelehrung" in e["bausteine"][0]["grund"]
+
+    def test_shop_ohne_verbrauchervertrag_gibt_hinweis(self):
+        e = t.empfehlung({"websites": "eine", "banner": "behalten",
+                          "verbraucher_vertrag": False, "wuensche": ["shop"]}, _m())
+        assert any("Frage 3" in h for h in e["hinweise"])
