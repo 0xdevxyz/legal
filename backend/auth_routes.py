@@ -162,18 +162,24 @@ async def init_user_limits(user_id: int, plan_type: str):
 
 
 from dependencies import get_client_ip as _besucher_ip
+from vertragsstand import AGB_VERSION, AVV_VERSION
 
 
 async def protokolliere_vertragsannahme(user_id: int, email: str, request: Request,
                                         unternehmer_bestaetigt: bool,
                                         agb_version: Optional[str],
-                                        avv_version: Optional[str] = None) -> None:
+                                        avv_version: Optional[str] = None) -> bool:
     """Haelt fest, wer wann welche AGB- und AVV-Fassung als Unternehmer angenommen hat.
 
     Best effort mit Absicht: schlaegt der Schreibvorgang fehl, etwa weil
     Migration 0016 noch nicht gelaufen ist, darf das die Registrierung NICHT
     abbrechen. Ein fehlender Nachweis ist ein Mangel, ein blockierter Kaufweg
     ist ein Ausfall.
+
+    Seit dem 11.12.2026 bleibt der Mangel nicht mehr ohne Folge: der Kaufweg
+    (vertrag_pflicht.aktuelle_annahme) und das Dashboard (VertragsGate) lesen
+    die Zeile nach. Fehlt sie, holt das Konto die Zustimmung dort nach, bevor
+    es kaufen oder arbeiten kann. Rueckgabe True, wenn die Zeile steht.
     """
     try:
         # X-Forwarded-For darf nicht ungeprueft uebernommen werden: den Header
@@ -194,8 +200,10 @@ async def protokolliere_vertragsannahme(user_id: int, email: str, request: Reque
                 user_id, email, agb_version, avv_version, unternehmer_bestaetigt,
                 ip, request.headers.get("user-agent"),
             )
+        return True
     except Exception as exc:
-        logger.warning("Vertragsannahme fuer %s nicht protokolliert: %s", email, exc)
+        logger.error("Vertragsannahme fuer %s nicht protokolliert: %s", email, exc)
+        return False
 
 
 @router.post("/register", response_model=RegisterResponse)
@@ -226,6 +234,33 @@ async def register(request: Request, body: RegisterRequest):
             passwort_richtlinie.pruefe(body.password, email=body.email, name=body.full_name)
         except passwort_richtlinie.PasswortSchwach as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=e.nutzertext)
+
+        # Ohne Bestaetigung kein Konto. Bis zum 11.12.2026 pruefte das nur das
+        # Formular im Browser; ein eigener Aufruf legte ein Konto ohne
+        # Unternehmer-Bestaetigung und ohne Fassungen an. Die Fassungen muessen
+        # die aktuellen sein: protokolliert wird, was angezeigt wurde, und eine
+        # veraltete Seite darf keinen Nachweis fuer einen Text schreiben, der
+        # nicht mehr gilt.
+        if not body.unternehmer_bestaetigt:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Bitte bestätigen Sie, dass Sie als Unternehmer handeln. "
+                       "complyo schließt keine Verträge mit Verbrauchern.",
+            )
+        if body.agb_version != AGB_VERSION or body.avv_version != AVV_VERSION:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Bitte bestätigen Sie die AGB und den Auftragsverarbeitungsvertrag. "
+                       "Falls Sie das bereits getan haben, laden Sie die Seite bitte neu.",
+            )
+        # complyo schliesst nur mit Unternehmern ab; die Firma (bei
+        # Einzelunternehmern die Geschaeftsbezeichnung oder der eigene Name)
+        # gehoert deshalb zum Vertragspartner und nicht zu den Kann-Angaben.
+        if len((body.company or "").strip()) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Bitte geben Sie Ihre Firma oder Geschäftsbezeichnung an.",
+            )
 
         # Check if email exists
         existing = await auth_service.get_user_by_email(body.email)

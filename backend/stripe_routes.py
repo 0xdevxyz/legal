@@ -244,6 +244,8 @@ db_service = DatabaseService()
 security = HTTPBearer()
 
 from dependencies import get_current_user
+from vertrag_pflicht import aktuelle_annahme, HINWEIS_FEHLT
+import kaufbestaetigung
 
 
 async def _ensure_db():
@@ -314,6 +316,22 @@ async def create_checkout_session(
         if not _user_row:
             raise HTTPException(status_code=401, detail="User not found")
         user_email = _user_row['email']
+
+        # Kein Kauf ohne protokollierte Annahme (Unternehmer, AGB, AVV in der
+        # aktuellen Fassung), siehe vertrag_pflicht.py. Ein Lesefehler ist 503
+        # und kein Durchwinken: ein Kauf ohne Nachweis ist der Fall, den diese
+        # Pruefung verhindern soll.
+        try:
+            async with db_service.pool.acquire() as conn:
+                _annahme = await aktuelle_annahme(conn, user_id)
+        except Exception as exc:
+            logger.error("Vertragsannahme fuer Nutzer %s nicht lesbar: %s", user_id, exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Der Kauf kann gerade nicht gestartet werden. Bitte versuchen Sie es in einigen Minuten erneut.",
+            )
+        if not _annahme:
+            raise HTTPException(status_code=409, detail=HINWEIS_FEHLT)
         
         # 🚀 DEV MODE: Simuliere Zahlung und aktiviere direkt
         if DEV_MODE or BYPASS_PAYMENT:
@@ -639,6 +657,10 @@ async def verify_checkout_session(
         # Tarif und Herkunft (utm) des Kaufs fuer die Kanalmessung. Best effort
         # und idempotent, unabhaengig davon, ob die Freischaltung neu war.
         await kauf_festhalten(conn, user_id, subscription_id, plan, _meta)
+        # Bestellbestaetigung genau einmal je Kauf: nur wenn diese Stelle die
+        # Subscription neu angelegt hat (sonst hat es der Webhook getan).
+        if newly_activated and not is_addon_plan(plan):
+            await kaufbestaetigung.sende(conn, user_id, plan, session)
 
     if not newly_activated:
         return {"activated": True, "plan": plan, "already_active": True}
@@ -783,7 +805,12 @@ async def handle_checkout_completed(session):
         await _ensure_db()
 
         async with db_service.pool.acquire() as conn:
-            await _apply_plan_activation(conn, user_id, plan, customer_id, subscription_id, modules=modules)
+            neu_aktiviert = await _apply_plan_activation(conn, user_id, plan, customer_id, subscription_id, modules=modules)
+            # Bestellbestaetigung genau einmal je Kauf, siehe kaufbestaetigung.py.
+            # Best effort, wirft nie: eine gescheiterte Mail darf keine
+            # Stripe-Wiederholung ausloesen.
+            if neu_aktiviert and not is_addon_plan(plan):
+                await kaufbestaetigung.sende(conn, user_id, plan, session)
 
             # Tarif und Herkunft (utm) des Kaufs fuer die Kanalmessung (Woche 41).
             # Best effort: ein Fehler hier meldet sich nur im Log und loest

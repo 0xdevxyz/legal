@@ -7,6 +7,7 @@ import { getApiBaseUrl } from '@/lib/api-utils';
 import { setAccessToken } from '@/lib/auth-refresh';
 import { apiClient } from '@/lib/api-client';
 import { gemerkteHerkunft } from '@/lib/herkunft';
+import { AGB_VERSION, AVV_VERSION } from '@/lib/vertragsstand';
 
 const API_BASE = getApiBaseUrl();
 
@@ -16,9 +17,16 @@ interface SocialLoginButtonsProps {
   mode?: 'login' | 'register';
   /** 'pille': heller Knopf fuer die weisse Karte der Anmeldeseite (login.css). */
   darstellung?: 'dunkel' | 'pille';
+  /**
+   * Nur fuer mode="register": sind die beiden Haken der Registrierungsseite
+   * gesetzt (Unternehmer, AGB und AVV)? Ohne sie wird kein Konto angelegt.
+   * Bis zum 11.12.2026 fuehrte die Google-Registrierung ohne jede Bestaetigung
+   * direkt in den Checkout.
+   */
+  vertragBestaetigt?: boolean;
 }
 
-export default function SocialLoginButtons({ plan = 'pro', modules = [], mode = 'login', darstellung = 'dunkel' }: SocialLoginButtonsProps) {
+export default function SocialLoginButtons({ plan = 'pro', modules = [], mode = 'login', darstellung = 'dunkel', vertragBestaetigt = false }: SocialLoginButtonsProps) {
   const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +37,11 @@ export default function SocialLoginButtons({ plan = 'pro', modules = [], mode = 
   const handleGoogleFirebase = async () => {
     if (!isFirebaseEnabled) {
       setError('Firebase Auth ist nicht konfiguriert');
+      return;
+    }
+
+    if (mode === 'register' && !vertragBestaetigt) {
+      setError('Bitte bestätigen Sie zuerst die beiden Punkte über dem Knopf (Unternehmer, AGB und Auftragsverarbeitungsvertrag).');
       return;
     }
 
@@ -59,6 +72,16 @@ export default function SocialLoginButtons({ plan = 'pro', modules = [], mode = 
       setAccessToken(data.access_token);
       try { localStorage.setItem('user', JSON.stringify(data.user)); } catch {}
 
+      // Die Annahme protokollieren, bevor es weitergeht: derselbe Nachweis wie
+      // bei der Registrierung per Formular. Der Checkout lehnt ohne ihn ab.
+      if (mode === 'register') {
+        await apiClient.post('/api/auth/vertrag-annehmen', {
+          unternehmer_bestaetigt: true,
+          agb_version: AGB_VERSION,
+          avv_version: AVV_VERSION,
+        });
+      }
+
       if (mode === 'register' && plan !== 'free') {
         const checkoutData = await apiClient.post<{ checkout_url: string }>('/api/stripe/create-checkout', {
           plan,
@@ -85,6 +108,10 @@ export default function SocialLoginButtons({ plan = 'pro', modules = [], mode = 
    * Fallback: OAuth via Backend (wenn Firebase nicht konfiguriert ist)
    */
   const handleGoogleOAuth = async () => {
+    if (mode === 'register' && !vertragBestaetigt) {
+      setError('Bitte bestätigen Sie zuerst die beiden Punkte über dem Knopf (Unternehmer, AGB und Auftragsverarbeitungsvertrag).');
+      return;
+    }
     setLoading('google');
     setError(null);
 

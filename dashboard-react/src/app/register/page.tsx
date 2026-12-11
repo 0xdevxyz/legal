@@ -80,6 +80,11 @@ function RegisterForm() {
     // Die AGB schliessen Verbrauchervertraege aus. Das muss aktiv bestaetigt
     // werden, sonst ist die Beschraenkung im Streitfall nicht zu belegen.
     const [istUnternehmer, setIstUnternehmer] = useState(false);
+    // AGB und AVV werden mit einem eigenen Haken angenommen. Bis zum 11.12.2026
+    // standen die AGB nur in einer Fusszeile unter dem Formular, unterhalb von
+    // Knopf und Anmelde-Link: protokolliert wurde eine Fassung, der niemand
+    // sichtbar zugestimmt hatte.
+    const [vertragAngenommen, setVertragAngenommen] = useState(false);
 
     useEffect(() => {
         if (plan === 'pro' || plan === 'agency') {
@@ -154,6 +159,16 @@ function RegisterForm() {
             return;
         }
 
+        if (!vertragAngenommen) {
+            setError('Bitte bestätigen Sie die AGB und den Auftragsverarbeitungsvertrag.');
+            return;
+        }
+
+        if (formData.company.trim().length < 2) {
+            setError('Bitte geben Sie Ihre Firma oder Geschäftsbezeichnung an.');
+            return;
+        }
+
         setIsSubmitting(true);
 
         try {
@@ -162,6 +177,9 @@ function RegisterForm() {
                 plan,
                 modules: selectedModules,
                 unternehmer_bestaetigt: istUnternehmer,
+                // Bis hierher kommt nur, wer beide Haken gesetzt hat (Pruefung
+                // oben). Der Server lehnt eine Registrierung ohne die
+                // aktuellen Fassungen ab.
                 agb_version: AGB_VERSION,
                 avv_version: AVV_VERSION,
             });
@@ -349,6 +367,15 @@ function RegisterForm() {
                             {plan !== 'free' && <div className="lg-sum-k">zzgl. MwSt.</div>}
                         </div>
                     </div>
+                    {/* Laufzeit und Kuendigung gehoeren in die Uebersicht vor dem
+                        Kauf, nicht nur in die AGB (Ziffer 7). Abgerechnet wird
+                        hier monatlich, siehe billing_period im Checkout-Aufruf. */}
+                    {plan !== 'free' && (
+                        <p className="lg-sum-k lg-in" style={{ ['--d' as any]: '.66s', margin: '6px 2px 0' }}>
+                            Monatliche Abrechnung. Kündbar mit einer Frist von 30 Tagen zum Ende
+                            eines Abrechnungszeitraums.
+                        </p>
+                    )}
 
                     {error && (
                         <div role="alert" aria-live="assertive" className="lg-alert">
@@ -361,7 +388,7 @@ function RegisterForm() {
                         {feld({ id: 'email', label: 'E-Mail', typ: 'email', platzhalter: 'Ihre E-Mail-Adresse', autoComplete: 'email', pflicht: true, d: '.7s' })}
                         {feld({ id: 'password', label: 'Passwort', typ: 'password', platzhalter: 'Mindestens 8 Zeichen', autoComplete: 'new-password', pflicht: true, d: '.76s' })}
                         {feld({ id: 'full_name', label: 'Vollständiger Name', typ: 'text', platzhalter: 'Max Mustermann', autoComplete: 'name', pflicht: true, d: '.82s' })}
-                        {feld({ id: 'company', label: 'Firma', typ: 'text', platzhalter: 'Ihr Unternehmen', autoComplete: 'organization', hinweis: '(optional)', d: '.88s' })}
+                        {feld({ id: 'company', label: 'Firma', typ: 'text', platzhalter: 'Ihr Unternehmen oder Ihre Geschäftsbezeichnung', autoComplete: 'organization', pflicht: true, d: '.88s' })}
 
                         <label className="lg-check lg-check--text lg-in" htmlFor="unternehmer" style={{ ['--d' as any]: '.94s' }}>
                             <input
@@ -377,16 +404,36 @@ function RegisterForm() {
                             <span>
                                 Ich handle bei diesem Vertrag als Unternehmer im Sinne des § 14 BGB und
                                 nicht als Verbraucher. complyo schließt keine Verträge mit Verbrauchern.
-                                Zugleich schließe ich den{' '}
-                                <a href="https://complyo.de/avv" target="_blank" rel="noopener noreferrer"
-                                   className="lg-link lg-link-s" onClick={(e) => e.stopPropagation()}>
-                                    Auftragsverarbeitungsvertrag nach Art. 28 DSGVO
-                                </a>{' '}ab. Er ist nötig, weil complyo bei der Prüfung und beim Betrieb der
-                                Widgets Daten der Besucher meiner Website verarbeitet.
                             </span>
                         </label>
 
-                        <button type="submit" disabled={isSubmitting || !istUnternehmer} className="lg-submit lg-in" style={{ ['--d' as any]: '1s' }}>
+                        <label className="lg-check lg-check--text lg-in" htmlFor="vertrag" style={{ ['--d' as any]: '.97s' }}>
+                            <input
+                                id="vertrag"
+                                type="checkbox"
+                                required
+                                checked={vertragAngenommen}
+                                onChange={(e) => setVertragAngenommen(e.target.checked)}
+                            />
+                            <span className="lg-box" aria-hidden="true">
+                                <svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
+                            </span>
+                            <span>
+                                Ich akzeptiere die{' '}
+                                <a href="https://complyo.de/agb" target="_blank" rel="noopener noreferrer"
+                                   className="lg-link lg-link-s" onClick={(e) => e.stopPropagation()}>
+                                    AGB
+                                </a>{' '}(Fassung vom {AGB_VERSION.split('-').reverse().join('.')}) und schließe den{' '}
+                                <a href="https://complyo.de/avv" target="_blank" rel="noopener noreferrer"
+                                   className="lg-link lg-link-s" onClick={(e) => e.stopPropagation()}>
+                                    Auftragsverarbeitungsvertrag nach Art. 28 DSGVO
+                                </a>{' '}(Fassung vom {AVV_VERSION.split('-').reverse().join('.')}) ab. Er ist nötig,
+                                weil complyo bei der Prüfung und beim Betrieb der Widgets Daten der Besucher
+                                meiner Website verarbeitet.
+                            </span>
+                        </label>
+
+                        <button type="submit" disabled={isSubmitting || !istUnternehmer || !vertragAngenommen} className="lg-submit lg-in" style={{ ['--d' as any]: '1s' }}>
                             {isSubmitting
                                 ? (plan === 'free' ? 'Konto wird angelegt…' : 'Weiterleitung zur Zahlung…')
                                 : (plan === 'free' ? 'Kostenlos starten' : 'Weiter zur Zahlung')}
@@ -399,7 +446,8 @@ function RegisterForm() {
                                 <span>Oder weiter mit:</span>
                             </div>
                             <div className="lg-in" style={{ ['--d' as any]: '1.1s' }}>
-                                <SocialLoginButtons plan={plan} modules={selectedModules} mode="register" darstellung="pille" />
+                                <SocialLoginButtons plan={plan} modules={selectedModules} mode="register" darstellung="pille"
+                                                    vertragBestaetigt={istUnternehmer && vertragAngenommen} />
                             </div>
                         </>
                     )}
@@ -411,11 +459,14 @@ function RegisterForm() {
                         Dashboard nicht, die Middleware leitete sie auf die
                         ANMELDESEITE um, Rechtstexte, die man vor Vertragsschluss
                         lesen koennen muss, hinter einer Anmeldung. */}
+                    {/* Die Datenschutzerklaerung ist eine Information nach Art. 13 DSGVO,
+                        keine Erklaerung, der man zustimmt. Bis zum 11.12.2026 stand
+                        hier "stimmen Sie ... der Datenschutzerklaerung zu"; das sieht
+                        nach einer Einwilligung aus, die es nicht gibt und die
+                        widerrufbar waere. AGB und AVV stehen jetzt im Haken oben. */}
                     <p className="lg-legal">
-                        Mit der Registrierung stimmen Sie unseren{' '}
-                        <a href="https://complyo.de/agb" target="_blank" rel="noopener noreferrer" className="lg-link lg-link-s">AGB</a>{' '}und der{' '}
-                        <a href="https://complyo.de/datenschutz" target="_blank" rel="noopener noreferrer" className="lg-link lg-link-s">Datenschutzerklärung</a>{' '}zu und schließen den{' '}
-                        <a href="https://complyo.de/avv" target="_blank" rel="noopener noreferrer" className="lg-link lg-link-s">Auftragsverarbeitungsvertrag</a>{' '}ab.
+                        Wie wir Ihre Daten verarbeiten, steht in unserer{' '}
+                        <a href="https://complyo.de/datenschutz" target="_blank" rel="noopener noreferrer" className="lg-link lg-link-s">Datenschutzerklärung</a>.
                     </p>
                 </div>
             </section>
